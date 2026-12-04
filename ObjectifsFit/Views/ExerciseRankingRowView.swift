@@ -17,7 +17,7 @@ struct ExerciseRankingRowView: View {
             HStack(spacing: 8) {
                 GeometryReader { geometry in
                     RoundedRectangle(cornerRadius: 5)
-                        .fill(Color(hex: "EFECE5"))
+                        .fill(AppTheme.neutralFill)
                         .overlay(alignment: .leading) {
                             if !isNeverDone {
                                 RoundedRectangle(cornerRadius: 5)

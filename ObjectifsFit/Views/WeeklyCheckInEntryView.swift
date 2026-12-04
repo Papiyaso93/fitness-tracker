@@ -19,9 +19,9 @@ extension WeeklyFormLevel {
     /// reste de l'app plutôt que d'inventer une nouvelle échelle de couleurs.
     var categoryColor: (background: Color, selected: Color, text: Color) {
         switch self {
-        case .bien: return (Color(hex: "E1F5EE"), AppTheme.secondary, Color(hex: "0F6E56"))
-        case .fatigue: return (Color(hex: "FAEEDA"), Color(hex: "BA7517"), Color(hex: "854F0B"))
-        case .dur: return (Color(hex: "FAECE7"), Color(hex: "D85A30"), Color(hex: "993C1D"))
+        case .bien: return (AppTheme.successTint, AppTheme.secondaryFill, AppTheme.successText)
+        case .fatigue: return (AppTheme.warningTint, Color(hex: "BA7517"), AppTheme.warningText)
+        case .dur: return (AppTheme.dangerTint, Color(hex: "D85A30"), AppTheme.coralText)
         }
     }
 }
@@ -140,7 +140,7 @@ struct WeeklyCheckInEntryView: View {
             HStack(spacing: 10) {
                 Image(systemName: isSelected ? "checkmark.square.fill" : "square")
                     .font(.app(size: 18))
-                    .foregroundStyle(isSelected ? AppTheme.accent : Color(hex: "D8D4C8"))
+                    .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.inactive)
                 Text(module.label)
                     .font(.app(size: 14))
                     .foregroundStyle(AppTheme.textPrimary)
@@ -170,7 +170,7 @@ struct WeeklyCheckInEntryView: View {
                         WeeklyFormLevelField(selection: $formLevel)
                         TextField("Pourquoi ? (optionnel)", text: $formComment, axis: .vertical)
                             .padding(12)
-                            .background(Color.white)
+                            .background(AppTheme.surface)
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppTheme.border, lineWidth: 0.5))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
@@ -188,7 +188,7 @@ struct WeeklyCheckInEntryView: View {
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .padding(12)
-                        .background(Color.white)
+                        .background(AppTheme.surface)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppTheme.border, lineWidth: 0.5))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
@@ -206,7 +206,7 @@ struct WeeklyCheckInEntryView: View {
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                         .padding(12)
-                        .background(Color.white)
+                        .background(AppTheme.surface)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppTheme.border, lineWidth: 0.5))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
@@ -217,7 +217,7 @@ struct WeeklyCheckInEntryView: View {
                             .foregroundStyle(AppTheme.textPrimary)
                         TextField("Ex: cheville encore sensible après jambes", text: $note, axis: .vertical)
                             .padding(12)
-                            .background(Color.white)
+                            .background(AppTheme.surface)
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppTheme.border, lineWidth: 0.5))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }

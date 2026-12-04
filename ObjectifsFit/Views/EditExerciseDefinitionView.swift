@@ -108,7 +108,7 @@ struct EditExerciseDefinitionView: View {
     private func muscleSummaryRow(_ muscles: [String]) -> some View {
         HStack {
             Text(muscles.isEmpty ? "Aucun" : muscles.joined(separator: ", "))
-                .foregroundStyle(muscles.isEmpty ? Color(hex: "B4AFA6") : AppTheme.textPrimary)
+                .foregroundStyle(muscles.isEmpty ? AppTheme.placeholder : AppTheme.textPrimary)
             Spacer()
         }
     }

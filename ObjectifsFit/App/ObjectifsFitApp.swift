@@ -51,7 +51,6 @@ struct ObjectifsFitApp: App {
                 .toastOverlay()
                 .environment(toastCenter)
                 .tint(AppTheme.accent)
-                .preferredColorScheme(.light)
         }
         .modelContainer(container)
     }

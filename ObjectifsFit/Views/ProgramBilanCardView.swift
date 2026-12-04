@@ -83,7 +83,7 @@ struct ProgramBilanCardView: View {
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.app(size: 13, weight: .semibold))
-                        .foregroundStyle(Color(hex: "B4AFA6"))
+                        .foregroundStyle(AppTheme.placeholder)
                 }
             }
             .buttonStyle(.plain)

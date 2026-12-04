@@ -69,7 +69,7 @@ struct SleepEntryView: View {
                             Text(rollbackNotice)
                                 .font(.app(size: 12.5))
                         }
-                        .foregroundStyle(Color(hex: "993C1D"))
+                        .foregroundStyle(AppTheme.coralText)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(AppTheme.accent.opacity(0.08))

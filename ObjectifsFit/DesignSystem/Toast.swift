@@ -70,7 +70,7 @@ private struct ToastOverlay: ViewModifier {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(hex: "2A2521"), in: Capsule())
+                    .background(AppTheme.toastBackground, in: Capsule())
                     .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
                     .padding(.horizontal, 16)
                     .padding(.bottom, 84)
