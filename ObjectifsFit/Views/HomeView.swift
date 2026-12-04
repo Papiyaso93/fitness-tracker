@@ -11,11 +11,13 @@ struct HomeView: View {
     @Query private var measurements: [BodyMeasurementEntry]
     @Query private var weeklyCheckIns: [WeeklyCheckIn]
     @Query private var allObjectives: [ProgramObjective]
+    @Environment(ToastCenter.self) private var toast
 
     @State private var showingMealSheet = false
     @State private var showingTransitSheet = false
     @State private var showingSleepSheet: SleepMoment?
     @State private var showingDatePicker = false
+    @State private var showingAddMenu = false
     @State private var showingAddAdHocSession = false
     @State private var showingCreateProgram = false
     @State private var showingAddMeasurement = false
@@ -27,6 +29,7 @@ struct HomeView: View {
     @State private var transitRevealed = false
 
     private var isToday: Bool { Calendar.current.isDateInToday(selectedDate) }
+    private var isFuture: Bool { selectedDate > Calendar.current.startOfDay(for: .now) }
 
     /// Le programme dont la période couvre le jour affiché (sans date = toujours actif).
     private var activeProgram: TrainingProgram? {
@@ -180,33 +183,47 @@ struct HomeView: View {
                     weeklyCheckInSection
 
                     SectionGroup {
-                        sessionSectionHeader
+                        SectionLabel(text: "Séance du jour")
                         sessionSummaryCard
                     }
 
-                    SectionGroup {
-                        SectionLabel(text: "Sommeil")
-                        sleepCard
+                    // Les sections de suivi n'apparaissent que si le jour affiché a une saisie :
+                    // l'ajout passe par le bouton « + » flottant.
+                    if daySleepLog?.wakeTime != nil || daySleepLog?.bedTime != nil {
+                        SectionGroup {
+                            SectionLabel(text: "Sommeil")
+                            sleepCard
+                        }
                     }
 
-                    SectionGroup {
-                        mealSectionHeader
-                        mealCard
+                    if !dayMeals.isEmpty {
+                        SectionGroup {
+                            SectionLabel(text: "Repas")
+                            mealCard
+                        }
                     }
 
-                    SectionGroup {
-                        transitSectionHeader
-                        transitCard
+                    if !dayTransitLogs.isEmpty {
+                        SectionGroup {
+                            transitSectionHeader
+                            transitCard
+                        }
                     }
 
-                    SectionGroup {
-                        measurementSectionHeader
-                        measurementCard
+                    if !dayMeasurements.isEmpty {
+                        SectionGroup {
+                            SectionLabel(text: "Mesures")
+                            measurementCard
+                        }
                     }
                 }
                 .padding(16)
+                // Laisse défiler le dernier élément au-dessus du bouton « + ».
+                .padding(.bottom, 80)
             }
             .background(AppTheme.background)
+            .overlay { addMenuOverlay }
+            .onDisappear { showingAddMenu = false }
             .navigationTitle("Accueil")
             .sheet(isPresented: $showingMealSheet) { MealEntryView() }
             .sheet(isPresented: $showingTransitSheet) { TransitEntryView() }
@@ -241,7 +258,6 @@ struct HomeView: View {
                                 showingDatePicker = false
                             }
                         ),
-                        in: ...Date.now,
                         displayedComponents: .date
                     )
                     .datePickerStyle(.graphical)
@@ -255,32 +271,45 @@ struct HomeView: View {
         }
     }
 
+    /// Flèches aux deux bords, loin de la date : on ne doit pas ouvrir le calendrier en visant une
+    /// flèche.
     private var dayNavigator: some View {
-        HStack(spacing: 14) {
-            Spacer(minLength: 0)
-            Button {
-                selectedDate = Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate
-            } label: {
-                Image(systemName: "chevron.left")
-            }
+        HStack {
+            dayArrow("chevron.left", label: "Jour précédent", offset: -1)
+            Spacer()
             Button {
                 showingDatePicker = true
             } label: {
-                Text(dayLabel)
-                    .font(.app(size: 14, weight: .medium))
-                    .foregroundStyle(AppTheme.textSecondary)
+                HStack(spacing: 5) {
+                    Text(dayLabel)
+                        .font(.app(size: 14, weight: .medium))
+                    Image(systemName: "chevron.down")
+                        .font(.app(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(AppTheme.textSecondary)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            Button {
-                selectedDate = Calendar.current.date(byAdding: .day, value: 1, to: selectedDate) ?? selectedDate
-            } label: {
-                Image(systemName: "chevron.right")
-            }
-            .disabled(isToday)
-            .opacity(isToday ? 0.3 : 1)
-            Spacer(minLength: 0)
+            .buttonStyle(.plain)
+            Spacer()
+            dayArrow("chevron.right", label: "Jour suivant", offset: 1)
         }
-        .foregroundStyle(AppTheme.accent)
-        .frame(maxWidth: .infinity)
+    }
+
+    private func dayArrow(_ icon: String, label: String, offset: Int) -> some View {
+        Button {
+            selectedDate = Calendar.current.date(byAdding: .day, value: offset, to: selectedDate) ?? selectedDate
+        } label: {
+            Image(systemName: icon)
+                .font(.app(size: 15, weight: .semibold))
+                .foregroundStyle(AppTheme.accent)
+                .frame(width: 44, height: 44)
+                .background(AppTheme.surface)
+                .clipShape(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var dayLabel: String {
@@ -477,19 +506,6 @@ struct HomeView: View {
         }
     }
 
-    private var sessionSectionHeader: some View {
-        HStack {
-            SectionLabel(text: "Séance du jour")
-            Spacer()
-            Button {
-                showingAddAdHocSession = true
-            } label: {
-                AddPill(filled: false)
-            }
-            .padding(.trailing, 4)
-        }
-    }
-
     private func sessionCard(_ session: CycleSession) -> some View {
         NavigationLink {
             LogCycleSessionView(session: session)
@@ -544,7 +560,11 @@ struct HomeView: View {
             }
         } else {
             HStack(spacing: 6) {
-                tag(isToday ? "À faire" : "Manquée", color: isToday ? .neutral : .danger)
+                if isFuture {
+                    tag("À venir", color: .neutral)
+                } else {
+                    tag(isToday ? "À faire" : "Manquée", color: isToday ? .neutral : .danger)
+                }
                 if session.isAdHoc {
                     tag("Hors programme", color: .pro)
                 }
@@ -572,19 +592,17 @@ struct HomeView: View {
             .clipShape(Capsule())
     }
 
+    /// Visible le dimanche, aujourd'hui ou passé (pour rattraper un bilan oublié), même vide car
+    /// c'est un rappel.
     @ViewBuilder
     private var weeklyCheckInSection: some View {
-        if weekday == 1 {
+        if weekday == 1 && !isFuture {
             SectionGroup { weeklyCheckInContent }
         }
     }
 
     @ViewBuilder
     private var weeklyCheckInContent: some View {
-        // Visible sur tout dimanche navigué — passé, présent, jamais futur puisque la navigation
-        // ne dépasse pas aujourd'hui — pour pouvoir rattraper un bilan oublié, comme on peut
-        // toujours ajouter une séance passée.
-        if weekday == 1 {
             if let existing = existingWeeklyCheckIn {
                 SectionLabel(text: "Bilan hebdomadaire")
                 NavigationLink {
@@ -635,31 +653,10 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                 }
             }
-        }
-    }
-
-    private var measurementSectionHeader: some View {
-        HStack {
-            SectionLabel(text: "Mesures")
-            Spacer()
-            if isToday {
-                Button {
-                    showingAddMeasurement = true
-                } label: {
-                    AddPill(filled: false)
-                }
-                .padding(.trailing, 4)
-            }
-        }
     }
 
     private var measurementCard: some View {
         AppCard {
-            if dayMeasurements.isEmpty {
-                Text("Aucune mesure")
-                    .font(.app(size: 14))
-                    .foregroundStyle(AppTheme.textSecondary)
-            } else {
             VStack(spacing: 0) {
                 ForEach(Array(dayMeasurements.enumerated()), id: \.element.id) { index, entry in
                     if index > 0 { Divider().overlay(AppTheme.border) }
@@ -707,53 +704,39 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                 }
             }
-            }
         }
     }
 
     private var sleepCard: some View {
         AppCard(verticalPadding: 0) {
-            VStack(spacing: 0) {
-                sleepRow(moment: .reveil, icon: "sun.max.fill", time: daySleepLog?.wakeTime, energy: daySleepLog?.wakeEnergy, stomach: daySleepLog?.wakeStomach, durationLabel: sleepDurationLabel)
-                Divider().overlay(AppTheme.border)
-                sleepRow(moment: .coucher, icon: "moon.stars.fill", time: daySleepLog?.bedTime, energy: daySleepLog?.bedEnergy, stomach: daySleepLog?.bedStomach, durationLabel: nil)
+            if let log = daySleepLog {
+                VStack(spacing: 0) {
+                    if let wakeTime = log.wakeTime {
+                        sleepRow(log: log, moment: .reveil, icon: "sun.max.fill", time: wakeTime, energy: log.wakeEnergy, stomach: log.wakeStomach, durationLabel: sleepDurationLabel)
+                    }
+                    if log.wakeTime != nil && log.bedTime != nil {
+                        Divider().overlay(AppTheme.border)
+                    }
+                    if let bedTime = log.bedTime {
+                        sleepRow(log: log, moment: .coucher, icon: "moon.stars.fill", time: bedTime, energy: log.bedEnergy, stomach: log.bedStomach, durationLabel: nil)
+                    }
+                }
             }
         }
     }
 
-    @ViewBuilder
-    private func sleepRow(moment: SleepMoment, icon: String, time: Date?, energy: EnergyLevel?, stomach: StomachState?, durationLabel: String?) -> some View {
-        let isFilled = time != nil
-        Group {
-            if isFilled, let log = daySleepLog {
-                NavigationLink {
-                    SleepDetailView(log: log, moment: moment)
-                } label: {
-                    sleepRowContent(moment: moment, icon: icon, time: time, energy: energy, stomach: stomach, isFilled: true, durationLabel: durationLabel)
-                }
-                .buttonStyle(.plain)
-            } else if isToday {
-                Button { showingSleepSheet = moment } label: {
-                    sleepRowContent(moment: moment, icon: icon, time: time, energy: energy, stomach: stomach, isFilled: false, durationLabel: durationLabel)
-                }
-                .buttonStyle(.plain)
-            } else {
-                sleepRowContent(moment: moment, icon: icon, time: time, energy: energy, stomach: stomach, isFilled: false, durationLabel: durationLabel)
-            }
-        }
-    }
-
-    private func sleepRowContent(moment: SleepMoment, icon: String, time: Date?, energy: EnergyLevel?, stomach: StomachState?, isFilled: Bool, durationLabel: String?) -> some View {
-        HStack(spacing: 10) {
-            let isReveil = moment == .reveil
-            Image(systemName: icon)
-                .font(.app(size: 16))
-                .foregroundStyle(Color(hex: isReveil ? "C98A12" : "5B55B0"))
-                .frame(width: 34, height: 34)
-                .background(Color(hex: isReveil ? "FDEFD3" : "E8E6F7"))
-                .clipShape(Circle())
-                .opacity((isFilled || isToday) ? 1 : 0.6)
-            if isFilled, let time {
+    private func sleepRow(log: SleepLog, moment: SleepMoment, icon: String, time: Date, energy: EnergyLevel?, stomach: StomachState?, durationLabel: String?) -> some View {
+        NavigationLink {
+            SleepDetailView(log: log, moment: moment)
+        } label: {
+            HStack(spacing: 10) {
+                let isReveil = moment == .reveil
+                Image(systemName: icon)
+                    .font(.app(size: 16))
+                    .foregroundStyle(Color(hex: isReveil ? "C98A12" : "5B55B0"))
+                    .frame(width: 34, height: 34)
+                    .background(Color(hex: isReveil ? "FDEFD3" : "E8E6F7"))
+                    .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(moment.title) · \(time.formatted(date: .omitted, time: .shortened))")
                         .font(.app(size: 14, weight: .medium))
@@ -776,85 +759,55 @@ struct HomeView: View {
                         .padding(.top, 2)
                     }
                 }
-            } else if isToday {
-                Text(moment.title)
-                    .font(.app(size: 14, weight: .medium))
-                    .foregroundStyle(AppTheme.textPrimary)
-            } else {
-                Text("\(moment.title) non renseigné")
-                    .font(.app(size: 14))
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
-            Spacer()
-            if isFilled {
+                Spacer()
                 Image(systemName: "chevron.right")
                     .font(.app(size: 12))
                     .foregroundStyle(AppTheme.textSecondary)
-            } else if isToday {
-                AddPill()
             }
+            .padding(.vertical, 8)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 8)
-        .frame(minHeight: 60)
-        .contentShape(Rectangle())
-    }
-
-    private var mealSectionHeader: some View {
-        HStack {
-            SectionLabel(text: "Repas")
-            Spacer()
-            if isToday {
-                Button {
-                    showingMealSheet = true
-                } label: {
-                    AddPill(filled: false)
-                }
-                .padding(.trailing, 4)
-            }
-        }
+        .buttonStyle(.plain)
     }
 
     private var mealCard: some View {
         AppCard {
-            if dayMeals.isEmpty {
-                Text("Aucun repas").font(.app(size: 14)).foregroundStyle(AppTheme.textSecondary)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(dayMeals) { meal in
-                        if meal.id != dayMeals.first?.id {
-                            Divider().overlay(AppTheme.border)
-                        }
-                        NavigationLink {
-                            MealDetailView(meal: meal)
-                        } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: meal.sensation.icon)
-                                    .font(.app(size: 12, weight: .bold))
-                                    .frame(width: 26, height: 26)
-                                    .foregroundStyle(meal.sensation.categoryColor.text)
-                                    .background(meal.sensation.categoryColor.background)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(meal.title)
-                                        .font(.app(size: 13, weight: .medium))
-                                        .foregroundStyle(AppTheme.textPrimary)
-                                        .lineLimit(1)
-                                    Text(meal.sensation.rawValue)
-                                        .font(.app(size: 11))
-                                        .foregroundStyle(meal.sensation.categoryColor.text)
-                                }
-                                Spacer()
-                                Text(meal.dateTime.formatted(date: .omitted, time: .shortened))
-                                    .font(.app(size: 12))
-                                    .foregroundStyle(AppTheme.textSecondary)
-                                Image(systemName: "chevron.right")
-                                    .font(.app(size: 12))
-                                    .foregroundStyle(AppTheme.textSecondary)
-                            }
-                            .padding(.vertical, 8)
-                        }
-                        .buttonStyle(.plain)
+            VStack(spacing: 0) {
+                ForEach(dayMeals) { meal in
+                    if meal.id != dayMeals.first?.id {
+                        Divider().overlay(AppTheme.border)
                     }
+                    NavigationLink {
+                        MealDetailView(meal: meal)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: meal.sensation.icon)
+                                .font(.app(size: 12, weight: .bold))
+                                .frame(width: 26, height: 26)
+                                .foregroundStyle(meal.sensation.categoryColor.text)
+                                .background(meal.sensation.categoryColor.background)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(meal.title)
+                                    .font(.app(size: 13, weight: .medium))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                    .lineLimit(1)
+                                Text(meal.sensation.rawValue)
+                                    .font(.app(size: 11))
+                                    .foregroundStyle(meal.sensation.categoryColor.text)
+                            }
+                            Spacer()
+                            Text(meal.dateTime.formatted(date: .omitted, time: .shortened))
+                                .font(.app(size: 12))
+                                .foregroundStyle(AppTheme.textSecondary)
+                            Image(systemName: "chevron.right")
+                                .font(.app(size: 12))
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -872,14 +825,6 @@ struct HomeView: View {
                         .font(.app(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
-                .padding(.trailing, isToday ? 14 : 4)
-            }
-            if isToday {
-                Button {
-                    showingTransitSheet = true
-                } label: {
-                    AddPill(filled: false)
-                }
                 .padding(.trailing, 4)
             }
         }
@@ -888,16 +833,12 @@ struct HomeView: View {
     private var transitCard: some View {
         ZStack {
             AppCard {
-                if dayTransitLogs.isEmpty {
-                    Text("Aucun passage").font(.app(size: 14)).foregroundStyle(AppTheme.textSecondary)
-                } else {
-                    transitLogsList
-                }
+                transitLogsList
             }
-            .blur(radius: (dayTransitLogs.isEmpty || transitRevealed) ? 0 : 8)
-            .allowsHitTesting(dayTransitLogs.isEmpty || transitRevealed)
+            .blur(radius: transitRevealed ? 0 : 8)
+            .allowsHitTesting(transitRevealed)
 
-            if !dayTransitLogs.isEmpty && !transitRevealed {
+            if !transitRevealed {
                 Button {
                     transitRevealed = true
                 } label: {
@@ -956,5 +897,98 @@ struct HomeView: View {
                         .buttonStyle(.plain)
             }
         }
+    }
+
+    // MARK: - Bouton « + »
+
+    private var addMenuOverlay: some View {
+        ZStack(alignment: .bottomTrailing) {
+            if showingAddMenu {
+                Color.black.opacity(0.25)
+                    .ignoresSafeArea()
+                    .onTapGesture { showingAddMenu = false }
+                    .transition(.opacity)
+            }
+            VStack(alignment: .trailing, spacing: 12) {
+                if showingAddMenu {
+                    addMenu
+                        .transition(.scale(scale: 0.8, anchor: .bottomTrailing).combined(with: .opacity))
+                }
+                Button {
+                    showingAddMenu.toggle()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.app(size: 21, weight: .semibold))
+                        .rotationEffect(.degrees(showingAddMenu ? 45 : 0))
+                        .foregroundStyle(.white)
+                        .frame(width: 58, height: 58)
+                        .background(AppTheme.accent)
+                        .clipShape(Circle())
+                        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showingAddMenu ? "Fermer le menu d'ajout" : "Ajouter")
+            }
+            .padding(.trailing, 18)
+            // Remonte le temps d'un message de confirmation, pour ne pas masquer son « Annuler ».
+            .padding(.bottom, toast.current == nil ? 16 : 78)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .animation(.snappy(duration: 0.22), value: showingAddMenu)
+        .animation(.snappy, value: toast.current?.id)
+    }
+
+    /// Sommeil, repas, transit et mesures ne se saisissent que pour aujourd'hui ; une séance peut
+    /// être ajoutée n'importe quel jour.
+    private var addMenu: some View {
+        VStack(spacing: 0) {
+            addMenuRow("Séance", icon: "dumbbell.fill", color: AppTheme.accent) { showingAddAdHocSession = true }
+            if isToday {
+                if daySleepLog?.wakeTime == nil {
+                    addMenuDivider
+                    addMenuRow("Réveil", icon: "sun.max.fill", color: Color(hex: "C98A12")) { showingSleepSheet = .reveil }
+                }
+                if daySleepLog?.bedTime == nil {
+                    addMenuDivider
+                    addMenuRow("Coucher", icon: "moon.stars.fill", color: Color(hex: "5B55B0")) { showingSleepSheet = .coucher }
+                }
+                addMenuDivider
+                addMenuRow("Repas", icon: "fork.knife", color: AppTheme.secondary) { showingMealSheet = true }
+                addMenuDivider
+                addMenuRow("Transit", icon: "circle.circle", color: AppTheme.textSecondary) { showingTransitSheet = true }
+                addMenuDivider
+                addMenuRow("Mesure", icon: "ruler", color: Color(hex: "993C1D")) { showingAddMeasurement = true }
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(width: 220)
+        .background(AppTheme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+    }
+
+    private var addMenuDivider: some View {
+        Divider().overlay(AppTheme.border)
+    }
+
+    private func addMenuRow(_ title: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button {
+            showingAddMenu = false
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.app(size: 14))
+                    .foregroundStyle(color)
+                    .frame(width: 24)
+                Text(title)
+                    .font(.app(size: 15, weight: .medium))
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
