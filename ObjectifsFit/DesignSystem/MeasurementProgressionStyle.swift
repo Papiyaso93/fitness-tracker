@@ -10,8 +10,8 @@ enum MeasurementProgressionStyle {
         let text: Color
     }
 
-    static let positive = Colors(background: AppTheme.secondary.opacity(0.13), text: Color(hex: "0F6E56"))
-    static let negative = Colors(background: Color(hex: "E24B4A").opacity(0.13), text: Color(hex: "A32D2D"))
+    static let positive = Colors(background: AppTheme.secondary.opacity(0.13), text: AppTheme.successText)
+    static let negative = Colors(background: Color(hex: "E24B4A").opacity(0.13), text: AppTheme.dangerText)
     static let neutral = Colors(background: AppTheme.border.opacity(0.5), text: AppTheme.textSecondary)
 
     static func colors(delta: Double, objective: ProgramObjective?) -> Colors {

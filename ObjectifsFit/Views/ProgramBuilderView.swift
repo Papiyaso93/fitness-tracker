@@ -161,7 +161,7 @@ struct ProgramBuilderView: View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3)
                     .background(AppTheme.accent.opacity(0.1))
-                    .foregroundStyle(Color(hex: "993C1D"))
+                    .foregroundStyle(AppTheme.coralText)
                     .clipShape(Capsule())
             }
             if remaining > 0 {
@@ -170,7 +170,7 @@ struct ProgramBuilderView: View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3)
                     .background(AppTheme.accent.opacity(0.1))
-                    .foregroundStyle(Color(hex: "993C1D"))
+                    .foregroundStyle(AppTheme.coralText)
                     .clipShape(Capsule())
             }
         }

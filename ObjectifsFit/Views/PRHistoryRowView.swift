@@ -30,7 +30,7 @@ struct PRHistoryRowView: View {
                     .foregroundStyle(AppTheme.textSecondary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
-                    .background(Color(hex: "F1EFE8"))
+                    .background(AppTheme.neutralFill)
                     .clipShape(Capsule())
             }
             HStack(spacing: 3) {

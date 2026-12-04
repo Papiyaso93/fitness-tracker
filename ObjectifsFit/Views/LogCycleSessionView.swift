@@ -157,7 +157,7 @@ struct LogCycleSessionView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(Color.yellow.opacity(0.2))
-                    .foregroundStyle(Color(hex: "8A6D00"))
+                    .foregroundStyle(AppTheme.yellowText)
                     .clipShape(Capsule())
                 Spacer()
                 Button("Annuler") { cancelAdaptation() }
@@ -336,7 +336,7 @@ struct LogCycleSessionView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(AppTheme.secondary.opacity(0.15))
-                        .foregroundStyle(Color(hex: "0F6E56"))
+                        .foregroundStyle(AppTheme.successText)
                         .clipShape(Capsule())
                         .plainListRow()
                 }

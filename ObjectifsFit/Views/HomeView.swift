@@ -576,7 +576,7 @@ struct HomeView: View {
         let (bg, fg): (Color, Color) = {
             switch color {
             case .success: return (AppTheme.secondary.opacity(0.15), AppTheme.secondary)
-            case .warning: return (Color.yellow.opacity(0.2), Color(hex: "8A6D00"))
+            case .warning: return (Color.yellow.opacity(0.2), AppTheme.yellowText)
             case .danger: return (Color.red.opacity(0.15), Color.red.opacity(0.9))
             case .neutral: return (AppTheme.border.opacity(0.5), AppTheme.textSecondary)
             case .accentTag: return (AppTheme.accent.opacity(0.15), AppTheme.accent)
@@ -624,7 +624,7 @@ struct HomeView: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.app(size: 13, weight: .semibold))
-                                .foregroundStyle(Color(hex: "B4AFA6"))
+                                .foregroundStyle(AppTheme.placeholder)
                         }
                     }
                 }
@@ -667,7 +667,7 @@ struct HomeView: View {
                             Text(measurementBadge(entry.type))
                                 .font(.app(size: 9, weight: .bold))
                                 .frame(width: 26, height: 26)
-                                .foregroundStyle(Color(hex: "993C1D"))
+                                .foregroundStyle(AppTheme.coralText)
                                 .background(AppTheme.accent.opacity(0.15))
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                             VStack(alignment: .leading, spacing: 1) {
@@ -733,9 +733,9 @@ struct HomeView: View {
                 let isReveil = moment == .reveil
                 Image(systemName: icon)
                     .font(.app(size: 16))
-                    .foregroundStyle(Color(hex: isReveil ? "C98A12" : "5B55B0"))
+                    .foregroundStyle(isReveil ? AppTheme.wakeIcon : AppTheme.bedIcon)
                     .frame(width: 34, height: 34)
-                    .background(Color(hex: isReveil ? "FDEFD3" : "E8E6F7"))
+                    .background(isReveil ? AppTheme.wakeTint : AppTheme.bedTint)
                     .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(moment.title) · \(time.formatted(date: .omitted, time: .shortened))")
@@ -946,18 +946,18 @@ struct HomeView: View {
             if isToday {
                 if daySleepLog?.wakeTime == nil {
                     addMenuDivider
-                    addMenuRow("Réveil", icon: "sun.max.fill", color: Color(hex: "C98A12")) { showingSleepSheet = .reveil }
+                    addMenuRow("Réveil", icon: "sun.max.fill", color: AppTheme.wakeIcon) { showingSleepSheet = .reveil }
                 }
                 if daySleepLog?.bedTime == nil {
                     addMenuDivider
-                    addMenuRow("Coucher", icon: "moon.stars.fill", color: Color(hex: "5B55B0")) { showingSleepSheet = .coucher }
+                    addMenuRow("Coucher", icon: "moon.stars.fill", color: AppTheme.bedIcon) { showingSleepSheet = .coucher }
                 }
                 addMenuDivider
                 addMenuRow("Repas", icon: "fork.knife", color: AppTheme.secondary) { showingMealSheet = true }
                 addMenuDivider
                 addMenuRow("Transit", icon: "circle.circle", color: AppTheme.textSecondary) { showingTransitSheet = true }
                 addMenuDivider
-                addMenuRow("Mesure", icon: "ruler", color: Color(hex: "993C1D")) { showingAddMeasurement = true }
+                addMenuRow("Mesure", icon: "ruler", color: AppTheme.coralText) { showingAddMeasurement = true }
             }
         }
         .padding(.horizontal, 16)

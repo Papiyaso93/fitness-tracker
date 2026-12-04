@@ -18,7 +18,7 @@ struct IntensityRankingRowView: View {
             }
             GeometryReader { geometry in
                 RoundedRectangle(cornerRadius: 5)
-                    .fill(Color(hex: "EFECE5"))
+                    .fill(AppTheme.neutralFill)
                     .overlay(alignment: .leading) {
                         RoundedRectangle(cornerRadius: 5)
                             .fill(MuscleGroupStyle.color(for: row.muscleGroup))

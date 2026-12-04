@@ -4,10 +4,10 @@ import SwiftData
 extension MealSensation {
     var categoryColor: (background: Color, selected: Color, text: Color) {
         switch self {
-        case .encoreFaim, .tropMange: return (Color(hex: "FAEEDA"), Color(hex: "BA7517"), Color(hex: "854F0B"))
-        case .rassasie80: return (Color(hex: "E1F5EE"), AppTheme.secondary, Color(hex: "0F6E56"))
-        case .rassasiePile: return (Color(hex: "E1F5EE"), Color(hex: "5DCAA5"), Color(hex: "0F6E56"))
-        case .ballonneInconfortable: return (Color(hex: "FAECE7"), Color(hex: "D85A30"), Color(hex: "993C1D"))
+        case .encoreFaim, .tropMange: return (AppTheme.warningTint, Color(hex: "BA7517"), AppTheme.warningText)
+        case .rassasie80: return (AppTheme.successTint, AppTheme.secondaryFill, AppTheme.successText)
+        case .rassasiePile: return (AppTheme.successTint, Color(hex: "5DCAA5"), AppTheme.successText)
+        case .ballonneInconfortable: return (AppTheme.dangerTint, Color(hex: "D85A30"), AppTheme.coralText)
         }
     }
 }

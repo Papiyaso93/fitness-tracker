@@ -1,14 +1,28 @@
 import SwiftUI
 
-extension Color {
-    init(hex: String) {
+extension UIColor {
+    convenience init(hex: String) {
         let cleaned = hex.trimmingCharacters(in: .alphanumerics.inverted)
         var value: UInt64 = 0
         Scanner(string: cleaned).scanHexInt64(&value)
-        let r = Double((value & 0xFF0000) >> 16) / 255
-        let g = Double((value & 0x00FF00) >> 8) / 255
-        let b = Double(value & 0x0000FF) / 255
-        self.init(red: r, green: g, blue: b)
+        let r = CGFloat((value & 0xFF0000) >> 16) / 255
+        let g = CGFloat((value & 0x00FF00) >> 8) / 255
+        let b = CGFloat(value & 0x0000FF) / 255
+        self.init(red: r, green: g, blue: b, alpha: 1)
+    }
+}
+
+extension Color {
+    init(hex: String) {
+        self.init(uiColor: UIColor(hex: hex))
+    }
+
+    /// Couleur qui bascule entre une variante claire et une variante sombre selon l'apparence
+    /// de l'iPhone — contrairement à `Color(hex:)` qui reste fixe dans les deux modes.
+    init(light: String, dark: String) {
+        self.init(uiColor: UIColor { traits in
+            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+        })
     }
 }
 
@@ -84,7 +98,7 @@ struct AppMenuField<Value: Hashable>: View {
                     Spacer()
                 }
                 Text(currentLabel ?? placeholder)
-                    .foregroundStyle(currentLabel == nil ? Color(hex: "B4AFA6") : AppTheme.textPrimary)
+                    .foregroundStyle(currentLabel == nil ? AppTheme.placeholder : AppTheme.textPrimary)
                 if !showsLabel {
                     Spacer()
                 }
@@ -137,7 +151,7 @@ struct AppSegmentedControl<Item: Hashable>: View {
 /// champs, labels de Picker/LabeledContent) — un seul gris plus foncé que le gris système par
 /// défaut, pour rester lisible sur le fond crème, et surtout identique que le champ soit
 /// obligatoire ou non (seul l'astérisque change).
-private let formLabelColor = Color(hex: "4A4038")
+private let formLabelColor = AppTheme.formLabel
 
 /// Header de `Section` standard — remplace `Section("X")` pour garantir la même couleur/poids
 /// sur tous les formulaires plutôt que de dépendre du style natif (qui variait). `required`
@@ -176,8 +190,8 @@ func fieldCaption(_ text: String, required: Bool = false) -> some View {
 }
 
 /// Design system "Genki" — fond blanc cassé neutre, cartes blanches, accent orange (repris du
-/// logo) + secondaire vert profond pour les statuts positifs. Mode sombre à construire plus
-/// tard (cf. décision produit).
+/// logo) + secondaire vert profond pour les statuts positifs. En mode sombre : fond noir pur,
+/// accent inchangé ; l'app suit l'apparence de l'iPhone.
 extension Font {
     /// Équivalent de `.system(size:)` avec le facteur global `AppTheme.fontScale` appliqué.
     static func app(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
@@ -190,13 +204,38 @@ enum AppTheme {
     /// réglage pour agrandir ou réduire tout le texte uniformément.
     static let fontScale: CGFloat = 1.15
 
-    static let background = Color(hex: "FAFAF8")
-    static let surface = Color.white
-    static let border = Color(hex: "E7E4DC")
+    static let background = Color(light: "FAFAF8", dark: "000000")
+    static let surface = Color(light: "FFFFFF", dark: "1C1B1A")
+    static let border = Color(light: "E7E4DC", dark: "302E2C")
     static let accent = Color(hex: "E8703A")
-    static let secondary = Color(hex: "2B6E63")
-    static let textPrimary = Color(hex: "2A2521")
-    static let textSecondary = Color(hex: "8A7A6C")
+    static let secondary = Color(light: "2B6E63", dark: "5FB8A8")
+    /// Vert plein sous un contenu blanc : reste foncé dans les deux modes.
+    static let secondaryFill = Color(hex: "2B6E63")
+    static let textPrimary = Color(light: "2A2521", dark: "F4F2EF")
+    static let textSecondary = Color(light: "8A7A6C", dark: "948E87")
+
+    static let sectionLabel = Color(light: "6B5D50", dark: "B3ABA3")
+    static let formLabel = Color(light: "4A4038", dark: "C9C3BC")
+    static let placeholder = Color(light: "B4AFA6", dark: "6E6963")
+    static let inactive = Color(light: "D8D4C8", dark: "4A4642")
+    static let neutralFill = Color(light: "EFECE5", dark: "2C2A28")
+    static let toastBackground = Color(light: "2A2521", dark: "3A3633")
+
+    /// Fonds teintés et textes posés dessus : le texte s'éclaircit en sombre pour rester lisible.
+    static let accentOnTint = Color(light: "B4511F", dark: "FFB48F")
+    static let coralText = Color(light: "993C1D", dark: "F0997B")
+    static let successTint = Color(light: "E1F5EE", dark: "123329")
+    static let successText = Color(light: "0F6E56", dark: "7FD0BF")
+    static let warningTint = Color(light: "FAEEDA", dark: "38290F")
+    static let warningText = Color(light: "854F0B", dark: "F2C25B")
+    static let dangerTint = Color(light: "FAECE7", dark: "3B1E17")
+    static let dangerText = Color(light: "A32D2D", dark: "F09595")
+    static let yellowText = Color(light: "8A6D00", dark: "F2D060")
+
+    static let wakeIcon = Color(light: "C98A12", dark: "F2C25B")
+    static let wakeTint = Color(light: "FDEFD3", dark: "38290F")
+    static let bedIcon = Color(light: "5B55B0", dark: "A9A3F0")
+    static let bedTint = Color(light: "E8E6F7", dark: "25233F")
 
     static let sectionSpacing: CGFloat = 24
     static let cardRadius: CGFloat = 14
@@ -224,7 +263,7 @@ struct AddPill: View {
             Text(title)
                 .font(.app(size: 13, weight: .semibold))
         }
-        .foregroundStyle(filled ? Color(hex: "B4511F") : AppTheme.accent)
+        .foregroundStyle(filled ? AppTheme.accentOnTint : AppTheme.accent)
         .padding(.horizontal, filled ? 12 : 0)
         .padding(.vertical, filled ? 6 : 0)
         .background(filled ? AppTheme.accent.opacity(0.12) : Color.clear)
@@ -439,7 +478,7 @@ struct SectionLabel: View {
         Text(text.uppercased())
             .font(AppTheme.Font.sectionHeader)
             .tracking(0.6)
-            .foregroundStyle(Color(hex: "6B5D50"))
+            .foregroundStyle(AppTheme.sectionLabel)
             .padding(.horizontal, 4)
     }
 }

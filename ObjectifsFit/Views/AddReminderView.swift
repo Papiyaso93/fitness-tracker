@@ -18,7 +18,7 @@ struct WeekdayPickerRow: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
                         .foregroundStyle(isSelected ? .white : AppTheme.textSecondary)
-                        .background(isSelected ? AppTheme.accent : Color.white)
+                        .background(isSelected ? AppTheme.accent : AppTheme.surface)
                         .overlay(RoundedRectangle(cornerRadius: 9).stroke(isSelected ? AppTheme.accent : AppTheme.border, lineWidth: isSelected ? 0 : 0.5))
                         .clipShape(RoundedRectangle(cornerRadius: 9))
                 }

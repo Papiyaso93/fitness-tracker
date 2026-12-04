@@ -4,9 +4,9 @@ import SwiftData
 extension BristolType {
     var categoryColor: (background: Color, selected: Color, text: Color) {
         switch category {
-        case "Constipation": return (Color(hex: "FAEEDA"), Color(hex: "BA7517"), Color(hex: "854F0B"))
-        case "Normal": return (Color(hex: "E1F5EE"), AppTheme.secondary, Color(hex: "0F6E56"))
-        default: return (Color(hex: "FAECE7"), Color(hex: "D85A30"), Color(hex: "993C1D"))
+        case "Constipation": return (AppTheme.warningTint, Color(hex: "BA7517"), AppTheme.warningText)
+        case "Normal": return (AppTheme.successTint, AppTheme.secondaryFill, AppTheme.successText)
+        default: return (AppTheme.dangerTint, Color(hex: "D85A30"), AppTheme.coralText)
         }
     }
 }

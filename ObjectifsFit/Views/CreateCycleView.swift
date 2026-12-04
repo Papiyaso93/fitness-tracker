@@ -164,7 +164,7 @@ struct CreateCycleView: View {
         VStack(alignment: .leading, spacing: 8) {
             if selection.isEmpty {
                 Text("Aucune")
-                    .foregroundStyle(Color(hex: "B4AFA6"))
+                    .foregroundStyle(AppTheme.placeholder)
             } else {
                 FlowLayout(spacing: 6) {
                     ForEach(sortedQualities(selection), id: \.self) { quality in
@@ -173,7 +173,7 @@ struct CreateCycleView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(AppTheme.accent.opacity(0.1))
-                            .foregroundStyle(Color(hex: "993C1D"))
+                            .foregroundStyle(AppTheme.coralText)
                             .clipShape(Capsule())
                     }
                 }
