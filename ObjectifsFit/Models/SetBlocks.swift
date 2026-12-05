@@ -1,14 +1,20 @@
 import Foundation
 
-/// Un dropset est stocké comme plusieurs `PlannedSetEntry` (un par palier) partageant un même
-/// `groupId`, horodatés à une seconde d'écart pour garder leur ordre, y compris après un
-/// export/import (les dates ISO 8601 sont tronquées à la seconde).
+/// Dropsets et supersets sont stockés comme plusieurs `PlannedSetEntry` (un par palier ou par
+/// exercice) partageant un même `groupId`, horodatés à une seconde d'écart pour garder leur
+/// ordre, y compris après un export/import (les dates ISO 8601 sont tronquées à la seconde).
 extension PlannedSetEntry {
     /// Exercice et mode font partie de la clé : d'anciennes séries liées à la main avec des
     /// exercices différents restent affichées et comptées séparément.
     var dropsetKey: String? {
         guard technique == .dropset, let groupId else { return nil }
         return "\(groupId.uuidString)|\(exerciseName)|\(resistanceMode.rawValue)"
+    }
+
+    /// Ce qui réunit des entrées sur une même ligne de la séance.
+    var blockKey: String? {
+        if technique == .superset, let groupId { return "\(groupId.uuidString)|superset" }
+        return dropsetKey
     }
 }
 
@@ -30,21 +36,23 @@ extension Array where Element == PlannedSetEntry {
     }
 }
 
-/// Une ligne de la liste d'une séance : une série seule, ou un dropset complet.
+/// Une ligne de la liste d'une séance : une série seule, un dropset ou un superset complet.
+/// En superset, chaque exercice compte pour une série dans les statistiques (voir `countedAsSets`).
 struct LoggedSetBlock: Identifiable {
     let entries: [PlannedSetEntry]
     var id: UUID { entries[0].id }
-    var isDropset: Bool { entries.count > 1 }
+    /// Une entrée restée seule s'affiche et se modifie comme une série classique.
+    var technique: SetTechnique { entries.count > 1 ? entries[0].technique : .normal }
 
     /// `entries` doit être trié par date.
     static func build(from entries: [PlannedSetEntry]) -> [LoggedSetBlock] {
         var blocks: [[PlannedSetEntry]] = []
         var indexByKey: [String: Int] = [:]
         for entry in entries {
-            if let key = entry.dropsetKey, let index = indexByKey[key] {
+            if let key = entry.blockKey, let index = indexByKey[key] {
                 blocks[index].append(entry)
             } else {
-                if let key = entry.dropsetKey { indexByKey[key] = blocks.count }
+                if let key = entry.blockKey { indexByKey[key] = blocks.count }
                 blocks.append([entry])
             }
         }
