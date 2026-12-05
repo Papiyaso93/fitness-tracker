@@ -272,7 +272,7 @@ struct DashboardView: View {
     /// cohérent avec les tags d'exercices.
     private var weeklyMuscleGroupEntries: [WeeklyMuscleEntry] {
         guard !setEntries.isEmpty else { return [] }
-        let grouped = Dictionary(grouping: setEntries) { weekKey($0.date) }
+        let grouped = Dictionary(grouping: setEntries.countedAsSets) { weekKey($0.date) }
 
         var entries: [WeeklyMuscleEntry] = []
         for week in weeksWindow(offsetWindows: muscleGroupWindowOffset) {
@@ -526,7 +526,7 @@ struct DashboardView: View {
     /// Exercice le plus pratiqué (avec poids logué) — présélectionné tant que l'utilisateur n'a
     /// pas choisi un exercice précis.
     private var defaultAverageWeightExercise: String? {
-        let weighted = setEntries.filter { $0.weight != nil }
+        let weighted = setEntries.countedAsSets.filter { $0.weight != nil }
         let counts = Dictionary(grouping: weighted, by: { $0.exerciseName }).mapValues(\.count)
         return counts.max(by: { $0.value < $1.value })?.key
     }
@@ -538,7 +538,7 @@ struct DashboardView: View {
     /// d'être sautée, pour bien voir les trous d'assiduité sur cet exercice précis.
     private var averageWeightSeries: [AverageWeightPoint] {
         guard let exerciseName = selectedAverageWeightExercise ?? defaultAverageWeightExercise else { return [] }
-        let relevant = setEntries.filter { $0.exerciseName == exerciseName && $0.weight != nil }
+        let relevant = setEntries.countedAsSets.filter { $0.exerciseName == exerciseName && $0.weight != nil }
         let grouped = Dictionary(grouping: relevant) { weekKey($0.date) }
         return weeksWindow(offsetWindows: averageWeightWindowOffset).map { week in
             let weights = (grouped[week] ?? []).compactMap(\.weight)
@@ -752,7 +752,7 @@ struct DashboardView: View {
     /// soit visible d'un coup d'œil.
     private var weeklySensationEntries: [WeeklySensationEntry] {
         guard !setEntries.isEmpty else { return [] }
-        let grouped = Dictionary(grouping: setEntries) { weekKey($0.date) }
+        let grouped = Dictionary(grouping: setEntries.countedAsSets) { weekKey($0.date) }
 
         var entries: [WeeklySensationEntry] = []
         for week in weeksWindow(offsetWindows: sensationWindowOffset) {

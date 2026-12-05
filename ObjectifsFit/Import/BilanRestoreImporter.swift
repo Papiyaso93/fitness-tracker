@@ -275,7 +275,8 @@ enum BilanRestoreImporter {
             comment: dto.comment,
             coefficient: dto.coefficient,
             technique: SetTechnique(rawValue: dto.technique) ?? .normal,
-            techniqueOtherLabel: dto.techniqueOtherLabel
+            techniqueOtherLabel: dto.techniqueOtherLabel,
+            groupId: dto.groupId
         )
     }
 }
