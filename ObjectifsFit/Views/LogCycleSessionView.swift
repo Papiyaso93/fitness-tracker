@@ -18,6 +18,7 @@ struct LogCycleSessionView: View {
     @State private var isPlanExpanded = true
     @State private var showingAddSet = false
     @State private var editingSet: PlannedSetEntry?
+    @State private var editingDropset: LoggedSetBlock?
     @State private var simpleComment: String = ""
     @State private var showingSwitchChoice = false
 
@@ -99,6 +100,15 @@ struct LogCycleSessionView: View {
         }
         .sheet(item: $editingSet) { entry in
             EditPlannedSetEntryView(entry: entry)
+        }
+        .sheet(item: $editingDropset) { block in
+            if let completion = session.completion {
+                LogPlannedSetView(
+                    completion: completion,
+                    suggestedExercises: completion.isAdapted ? [] : session.sortedExercises,
+                    editedDropset: block.entries
+                )
+            }
         }
         .confirmationDialog("Quel type de séance ?", isPresented: $showingSwitchChoice) {
             Button("Musculation") { startAdaptation(kind: .musculation) }
@@ -268,20 +278,21 @@ struct LogCycleSessionView: View {
     @ViewBuilder
     private var musculationSection: some View {
         if let completion = session.completion {
-            let entries = entries(for: completion)
-            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+            let blocks = LoggedSetBlock.build(from: entries(for: completion))
+            ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
+                let entry = block.entries[0]
                 Button {
-                    editingSet = entry
+                    if block.isDropset {
+                        editingDropset = block
+                    } else {
+                        editingSet = entry
+                    }
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
                             MuscleGroupTag(group: entry.muscleGroup)
-                            Text(entry.exerciseName)
-                                .foregroundStyle(AppTheme.textPrimary)
-                                .fontWeight(.medium)
-                            Text(setSummary(entry))
-                                .font(.app(size: 12))
-                                .foregroundStyle(AppTheme.textSecondary)
+                            exerciseTitle(entry.exerciseName, isDropset: block.isDropset)
+                            setDetails(block)
                         }
                         Spacer(minLength: 0)
                         Text(entry.date.formatted(date: .omitted, time: .shortened))
@@ -296,11 +307,11 @@ struct LogCycleSessionView: View {
                 .buttonStyle(.plain)
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                .listRowBackground(setRowBackground(isFirst: index == 0, isLast: index == entries.count - 1))
+                .listRowBackground(setRowBackground(isFirst: index == 0, isLast: index == blocks.count - 1))
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
-                        context.delete(entry)
-                        toast.showDeleted("Série supprimée", context: context)
+                        block.entries.forEach { context.delete($0) }
+                        toast.showDeleted(block.isDropset ? "Dropset supprimé" : "Série supprimée", context: context)
                     } label: {
                         Label("Supprimer", systemImage: "trash")
                     }
@@ -389,22 +400,55 @@ struct LogCycleSessionView: View {
             .overlay(shape.stroke(AppTheme.border, lineWidth: 0.5))
     }
 
-    private func setSummary(_ entry: PlannedSetEntry) -> String {
-        // Au poids du corps, le poids de corps est déjà connu (c'est le mode lui-même) — l'afficher
-        // n'apporte rien et alourdit la carte, contrairement aux autres modes où c'est la charge réelle.
-        let weightLabel: String?
-        switch entry.resistanceMode {
-        case .poidsLibre, .machine, .elastique:
-            weightLabel = entry.weight.map { "\(Int($0))kg" } ?? "—"
-        case .poidsDuCorps:
-            weightLabel = nil
-        case .leste:
-            // Comme pour le poids du corps, on n'affiche que la valeur qui progresse réellement
-            // d'une séance à l'autre (le lest) — le poids de corps quasi constant n'apporte rien ici.
-            weightLabel = entry.weight.map { "+\(Int($0))kg" } ?? "—"
+    /// Contour sans fond, pour ne pas le confondre avec la pastille du groupe musculaire.
+    private var dropsetTag: some View {
+        // Pas de `Label` : dans une liste, il réserve à l'icône une colonne qui l'éloigne du texte.
+        HStack(spacing: 3) {
+            Image(systemName: "arrow.down.right")
+            Text("Dropset")
         }
-        let parts = [entry.resistanceMode.rawValue, weightLabel, "\(entry.reps) reps", entry.sensation.label].compactMap { $0 }
-        return parts.joined(separator: " · ")
+        .font(.app(size: 11, weight: .medium))
+        .foregroundStyle(AppTheme.textPrimary)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(AppTheme.textPrimary, lineWidth: 1))
+        .fixedSize()
+    }
+
+    /// Le tag suit le nom de l'exercice ; si les deux ne tiennent pas sur une ligne, il passe dessous.
+    @ViewBuilder
+    private func exerciseTitle(_ name: String, isDropset: Bool) -> some View {
+        let title = Text(name)
+            .foregroundStyle(AppTheme.textPrimary)
+            .fontWeight(.medium)
+        if isDropset {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    title.lineLimit(1)
+                    dropsetTag
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    title
+                    dropsetTag
+                }
+            }
+        } else {
+            title
+        }
+    }
+
+    @ViewBuilder
+    private func setDetails(_ block: LoggedSetBlock) -> some View {
+        let entry = block.entries[0]
+        VStack(alignment: .leading, spacing: 2) {
+            Text(entry.resistanceMode.rawValue)
+                .foregroundStyle(AppTheme.textSecondary)
+            Text(block.setChain)
+                .foregroundStyle(AppTheme.textPrimary)
+            Text(entry.sensation.label)
+                .foregroundStyle(AppTheme.textSecondary)
+        }
+        .font(.app(size: 12))
     }
 
     /// "Terminée · 52min" — uniquement pour la musculation, qui a un vrai début/fin séparés

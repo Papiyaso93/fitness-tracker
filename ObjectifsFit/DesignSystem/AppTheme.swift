@@ -119,6 +119,8 @@ struct AppMenuField<Value: Hashable>: View {
 struct AppSegmentedControl<Item: Hashable>: View {
     let options: [(value: Item, label: String)]
     @Binding var selection: Item
+    /// Options visibles mais pas encore sélectionnables.
+    var disabledValues: [Item] = []
 
     var body: some View {
         HStack(spacing: 3) {
@@ -131,10 +133,12 @@ struct AppSegmentedControl<Item: Hashable>: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                         .foregroundStyle(selection == option.value ? .white : AppTheme.textSecondary)
+                        .opacity(disabledValues.contains(option.value) ? 0.4 : 1)
                         .background(selection == option.value ? AppTheme.accent : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
+                .disabled(disabledValues.contains(option.value))
             }
         }
         .padding(3)

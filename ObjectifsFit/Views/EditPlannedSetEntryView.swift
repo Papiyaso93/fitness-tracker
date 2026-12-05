@@ -102,14 +102,14 @@ struct EditPlannedSetEntryView: View {
         entry.reps = repsValue
         switch entry.resistanceMode {
         case .poidsLibre, .machine:
-            entry.weight = Double(weightText)
+            entry.weight = parseDecimal(weightText)
         case .poidsDuCorps:
-            entry.bodyWeight = Double(bodyWeightText)
+            entry.bodyWeight = parseDecimal(bodyWeightText)
         case .leste:
-            entry.weight = Double(weightText)
-            entry.bodyWeight = Double(bodyWeightText)
+            entry.weight = parseDecimal(weightText)
+            entry.bodyWeight = parseDecimal(bodyWeightText)
         case .elastique:
-            entry.weight = Double(weightText)
+            entry.weight = parseDecimal(weightText)
         }
         toast.show("Série modifiée")
         dismiss()

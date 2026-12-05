@@ -40,7 +40,7 @@ enum ExerciseRanking {
             filteredEntries = setEntries
         }
 
-        let countsByName = Dictionary(grouping: filteredEntries, by: { $0.exerciseName }).mapValues(\.count)
+        let countsByName = Dictionary(grouping: filteredEntries.countedAsSets, by: { $0.exerciseName }).mapValues(\.count)
         return exerciseLibrary
             .map { definition in
                 ExerciseRankingRow(exerciseName: definition.name, muscleGroup: definition.muscleGroup, count: countsByName[definition.name] ?? 0)

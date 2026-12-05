@@ -23,7 +23,7 @@ enum IntensityRanking {
             filteredEntries = setEntries
         }
 
-        let grouped = Dictionary(grouping: filteredEntries, by: { $0.exerciseName })
+        let grouped = Dictionary(grouping: filteredEntries.countedAsSets, by: { $0.exerciseName })
         return grouped.map { name, entries in
             let nearFailure = entries.filter { $0.sensation == .tresDifficile || $0.sensation == .echec }.count
             return IntensityRankingRow(exerciseName: name, muscleGroup: entries.first?.muscleGroup ?? "", nearFailureCount: nearFailure, totalCount: entries.count)

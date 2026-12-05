@@ -128,6 +128,7 @@ struct SetEntryDTO: Codable {
     var coefficient: Double
     var technique: String
     var techniqueOtherLabel: String?
+    var groupId: UUID?
     var tonnage: Double?
     var estimated1RM: Double?
 }
@@ -306,6 +307,7 @@ enum BilanExportBuilder {
             coefficient: entry.coefficient,
             technique: entry.technique.rawValue,
             techniqueOtherLabel: entry.techniqueOtherLabel,
+            groupId: entry.groupId,
             tonnage: entry.tonnage,
             estimated1RM: entry.estimated1RM
         )

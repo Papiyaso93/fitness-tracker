@@ -1,6 +1,8 @@
 name: ObjectifsFit
 options:
   bundleIdPrefix: com.papiyaso93
+  # App en français : les libellés fournis par iOS ("Supprimer"…) suivent cette langue.
+  developmentLanguage: fr
   deploymentTarget:
     iOS: "17.0"
 settings:
