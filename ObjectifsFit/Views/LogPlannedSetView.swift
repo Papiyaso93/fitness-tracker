@@ -20,8 +20,7 @@ struct LogPlannedSetView: View {
     @State private var reusedFromPrevious = false
 
     @State private var technique: SetTechnique = .normal
-    @State private var steps: [DropStep] = [DropStep(), DropStep()]
-    @FocusState private var focusedField: StepField?
+    @State private var steps: [DropStep] = DropStep.initial
     @State private var supersetExercises: [ExerciseDraft] = [ExerciseDraft(), ExerciseDraft()]
     /// Mode « Modifier » : suppression de paliers (dropset) ou d'exercices (superset).
     @State private var isEditingList = false
@@ -36,17 +35,6 @@ struct LogPlannedSetView: View {
     @State private var reps: String = ""
     @State private var sensation: SensationLevel = .difficile
     @State private var comment: String = ""
-
-    private struct DropStep: Identifiable {
-        let id = UUID()
-        var weight = ""
-        var reps = ""
-    }
-
-    private enum StepField: Hashable {
-        case weight(UUID)
-        case reps(UUID)
-    }
 
     init(completion: SessionCompletion, suggestedExercises: [PlannedExercise], editedEntries: [PlannedSetEntry] = []) {
         self.completion = completion
@@ -187,7 +175,7 @@ struct LogPlannedSetView: View {
                         } header: { formSectionHeader("Mode de résistance", required: true) }
 
                         if isDropset {
-                            stepsSection
+                            DropStepsSection(steps: $steps, isEditing: $isEditingList, weightLabel: stepWeightLabel)
                             Section {
                                 sensationField
                             } header: { formSectionHeader("Ressenti") }
@@ -282,7 +270,7 @@ struct LogPlannedSetView: View {
                 HStack {
                     formSectionHeader("Exercices")
                     Spacer()
-                    editListButton
+                    EditListButton(isEditing: $isEditingList)
                 }
             }
         } else {
@@ -293,11 +281,11 @@ struct LogPlannedSetView: View {
                     number: index + 1,
                     exerciseNames: exerciseNames(for:)
                 ) {
-                    if index == 0 && canRemoveExercises { editListButton }
+                    if index == 0 && canRemoveExercises { EditListButton(isEditing: $isEditingList) }
                 }
             }
             Section {
-                addRowButton("Ajouter un exercice") {
+                AddRowButton(title: "Ajouter un exercice") {
                     supersetExercises.append(ExerciseDraft(bodyWeight: latestBodyWeightText))
                 }
             }
@@ -307,24 +295,6 @@ struct LogPlannedSetView: View {
     private func removeExercises(at offsets: IndexSet) {
         supersetExercises.remove(atOffsets: offsets)
         if supersetExercises.count <= 2 { isEditingList = false }
-    }
-
-    private var editListButton: some View {
-        Button(isEditingList ? "OK" : "Modifier") {
-            focusedField = nil
-            withAnimation { isEditingList.toggle() }
-        }
-        .font(.app(size: 13, weight: .medium))
-        .foregroundStyle(AppTheme.accent)
-        .textCase(nil)
-    }
-
-    private func addRowButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: "plus")
-                .fontWeight(.medium)
-                .foregroundStyle(AppTheme.accent)
-        }
     }
 
     private var sensationField: some View {
@@ -391,76 +361,14 @@ struct LogPlannedSetView: View {
         }
     }
 
-    /// Un dropset garde au moins deux paliers : la suppression n'apparaît qu'à partir du troisième.
     private var canRemoveSteps: Bool { isDropset && !exerciseName.isEmpty && steps.count > 2 }
-
-    private var stepsSection: some View {
-        Section {
-            ForEach($steps) { $step in
-                let index = steps.firstIndex { $0.id == step.id } ?? 0
-                HStack(spacing: 10) {
-                    Text("\(index + 1)")
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .frame(width: 18, alignment: .leading)
-                    stepTextField($step.weight, unit: "kg", label: stepWeightLabel, field: .weight(step.id), keyboard: .decimalPad)
-                    stepTextField($step.reps, unit: "reps", label: "Répétitions", field: .reps(step.id), keyboard: .numberPad)
-                }
-            }
-            .onDelete(perform: canRemoveSteps ? removeSteps : nil)
-
-            addRowButton("Ajouter un palier") { addStep() }
-        } header: {
-            HStack {
-                formSectionHeader("Paliers", required: true)
-                Spacer()
-                if canRemoveSteps { editListButton }
-            }
-        }
-    }
-
-    private func stepTextField(_ text: Binding<String>, unit: String, label: String, field: StepField, keyboard: UIKeyboardType) -> some View {
-        HStack(spacing: 4) {
-            TextField("0", text: text)
-                .keyboardType(keyboard)
-                .multilineTextAlignment(.center)
-                .focused($focusedField, equals: field)
-                .fixedSize()
-                .accessibilityLabel(label)
-            Text(unit)
-                .font(.app(size: 13))
-                .foregroundStyle(AppTheme.textSecondary)
-        }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(AppTheme.neutralFill, in: RoundedRectangle(cornerRadius: 9))
-        .overlay(
-            RoundedRectangle(cornerRadius: 9)
-                .stroke(focusedField == field ? AppTheme.accent : Color.clear, lineWidth: 1.5)
-        )
-        .contentShape(Rectangle())
-        .onTapGesture { focusedField = field }
-    }
-
-    private func removeSteps(at offsets: IndexSet) {
-        focusedField = nil
-        steps.remove(atOffsets: offsets)
-        // Sinon un troisième palier ajouté ensuite rouvrirait le mode édition tout seul.
-        if steps.count <= 2 { isEditingList = false }
-    }
-
-    private func addStep() {
-        let step = DropStep()
-        steps.append(step)
-        // Le champ n'existe qu'après le rendu de la nouvelle ligne.
-        Task { @MainActor in focusedField = .weight(step.id) }
-    }
 
     private var canSave: Bool {
         if isSuperset { return supersetExercises.count >= 2 && supersetExercises.allSatisfy(\.isComplete) }
         guard !exerciseName.isEmpty else { return false }
         guard isDropset else { return Int(reps) != nil && requiredWeightsFilled }
         if resistanceMode == .leste && parseDecimal(bodyWeight) == nil { return false }
-        return steps.count >= 2 && steps.allSatisfy { parseDecimal($0.weight) != nil && Int($0.reps) != nil }
+        return steps.count >= 2 && steps.allSatisfy(\.isComplete)
     }
 
     @ViewBuilder
@@ -539,7 +447,7 @@ struct LogPlannedSetView: View {
         weight = ""
         addedWeight = ""
         reps = ""
-        steps = [DropStep(), DropStep()]
+        steps = DropStep.initial
         supersetExercises = [ExerciseDraft(bodyWeight: latestBodyWeightText), ExerciseDraft(bodyWeight: latestBodyWeightText)]
         isEditingList = false
         sensation = .difficile

@@ -140,7 +140,8 @@ struct WeekDetailView: View {
                     isRepsRange: exercise.isRepsRange,
                     targetRepsMin: exercise.targetRepsMin,
                     targetRepsMax: exercise.targetRepsMax,
-                    order: exercise.order
+                    order: exercise.order,
+                    groupId: exercise.groupId
                 )
                 exerciseCopy.session = copy
                 context.insert(exerciseCopy)

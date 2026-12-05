@@ -242,26 +242,11 @@ struct LogCycleSessionView: View {
         if session.kind == .musculation {
             AppCard {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(session.sortedExercises.enumerated()), id: \.element.id) { index, exercise in
+                    let blocks = PlannedBlock.build(from: session.sortedExercises)
+                    ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
                         if index > 0 { Divider().overlay(AppTheme.border) }
-                        HStack(alignment: .top, spacing: 10) {
-                            Text("\(index + 1)")
-                                .font(.app(size: 13, weight: .medium))
-                                .foregroundStyle(AppTheme.textSecondary)
-                                .frame(width: 18, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 4) {
-                                MuscleGroupTag(group: exercise.muscleGroup)
-                                Text(exercise.exerciseName)
-                                    .foregroundStyle(AppTheme.textPrimary)
-                                    .fontWeight(.medium)
-                                Text(exercise.summary)
-                                    .font(.app(size: 12))
-                                    .foregroundStyle(AppTheme.textSecondary)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
+                        PlannedBlockView(block: block)
+                            .padding(.vertical, 10)
                     }
                 }
             }
@@ -397,43 +382,6 @@ struct LogCycleSessionView: View {
             .overlay(shape.stroke(AppTheme.border, lineWidth: 0.5))
     }
 
-    /// Contour sans fond, pour ne pas le confondre avec la pastille du groupe musculaire.
-    private func techniqueTag(_ technique: SetTechnique) -> some View {
-        // Pas de `Label` : dans une liste, il réserve à l'icône une colonne qui l'éloigne du texte.
-        HStack(spacing: 3) {
-            Image(systemName: technique == .superset ? "repeat" : "arrow.down.right")
-            Text(technique.label)
-        }
-        .font(.app(size: 11, weight: .medium))
-        .foregroundStyle(AppTheme.textPrimary)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .overlay(RoundedRectangle(cornerRadius: 5).stroke(AppTheme.textPrimary, lineWidth: 1))
-        .fixedSize()
-    }
-
-    /// Le tag suit le nom de l'exercice ; si les deux ne tiennent pas sur une ligne, il passe dessous.
-    @ViewBuilder
-    private func exerciseTitle(_ name: String, tag: SetTechnique?) -> some View {
-        let title = Text(name)
-            .foregroundStyle(AppTheme.textPrimary)
-            .fontWeight(.medium)
-        if let tag {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    title.lineLimit(1)
-                    techniqueTag(tag)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    title
-                    techniqueTag(tag)
-                }
-            }
-        } else {
-            title
-        }
-    }
-
     private func blockContent(_ block: LoggedSetBlock) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if block.technique == .superset {
@@ -443,10 +391,7 @@ struct LogCycleSessionView: View {
                         exerciseSummary(entry, details: entry.loadAndReps, tag: index == 0 ? .superset : nil)
                     }
                 }
-                .padding(.leading, 13)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(AppTheme.accent).frame(width: 3)
-                }
+                .supersetBar()
             } else {
                 exerciseSummary(block.entries[0], details: block.setChain, tag: block.technique == .dropset ? .dropset : nil)
             }
@@ -457,17 +402,7 @@ struct LogCycleSessionView: View {
     }
 
     private func exerciseSummary(_ entry: PlannedSetEntry, details: String, tag: SetTechnique?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            MuscleGroupTag(group: entry.muscleGroup)
-            exerciseTitle(entry.exerciseName, tag: tag)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.resistanceMode.rawValue)
-                    .foregroundStyle(AppTheme.textSecondary)
-                Text(details)
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-            .font(.app(size: 12))
-        }
+        ExerciseSummaryView(muscleGroup: entry.muscleGroup, name: entry.exerciseName, mode: entry.resistanceMode, details: details, tag: tag)
     }
 
     /// "Terminée · 52min" — uniquement pour la musculation, qui a un vrai début/fin séparés

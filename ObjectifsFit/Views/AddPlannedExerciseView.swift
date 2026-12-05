@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// Brouillon d'exercice planifié, avant que la séance ne soit enregistrée.
-struct PlannedExerciseDraft: Identifiable {
+struct PlannedExerciseDraft: PlannedItem {
     let id = UUID()
     var muscleGroup: String = ""
     var exerciseName: String = ""
@@ -13,43 +13,64 @@ struct PlannedExerciseDraft: Identifiable {
     var isRepsRange: Bool = true
     var targetRepsMin: String = ""
     var targetRepsMax: String = ""
+    var groupId: UUID?
 
-    /// "Machine · 2 séries · 110kg · 8-10 reps" — même format que SessionDetailView.
-    var summary: String {
-        let sets = targetSets.isEmpty ? "?" : targetSets
-        let reps: String = {
-            if isRepsRange {
-                return "\(targetRepsMin.isEmpty ? "?" : targetRepsMin)-\(targetRepsMax.isEmpty ? "?" : targetRepsMax)"
-            }
-            return targetRepsMin.isEmpty ? "?" : targetRepsMin
-        }()
-        var parts = [resistanceMode.rawValue, "\(sets) séries"]
-        if resistanceMode != .poidsDuCorps && resistanceMode != .elastique && !targetWeight.isEmpty {
-            parts.append("\(targetWeight)kg")
-        }
-        parts.append("\(reps) reps")
-        return parts.joined(separator: " · ")
+    var plannedSets: Int { Int(targetSets) ?? 0 }
+    var plannedWeight: Double? { parseDecimal(targetWeight) }
+    var repsLabel: String { isRepsRange ? "\(targetRepsMin)-\(targetRepsMax)" : targetRepsMin }
+}
+
+/// Un exercice en cours de saisie dans le formulaire de planification.
+private struct ExerciseTarget: Identifiable {
+    let id = UUID()
+    var muscleGroup: String?
+    var exerciseName = ""
+    var resistanceMode: ResistanceMode = .poidsLibre
+    var weight = ""
+    var isRepsRange = true
+    var repsMin = ""
+    var repsMax = ""
+
+    var isComplete: Bool {
+        !exerciseName.isEmpty
+            && (resistanceMode == .poidsDuCorps || parseDecimal(weight) != nil)
+            && Int(repsMin) != nil
+            && (!isRepsRange || Int(repsMax) != nil)
+    }
+
+    func draft(technique: SetTechnique, sets: String, groupId: UUID?) -> PlannedExerciseDraft {
+        PlannedExerciseDraft(
+            muscleGroup: muscleGroup ?? "",
+            exerciseName: exerciseName,
+            technique: technique,
+            resistanceMode: resistanceMode,
+            targetSets: sets,
+            targetWeight: resistanceMode == .poidsDuCorps ? "" : weight,
+            isRepsRange: isRepsRange,
+            targetRepsMin: repsMin,
+            targetRepsMax: isRepsRange ? repsMax : repsMin,
+            groupId: groupId
+        )
     }
 }
 
-/// Formulaire d'ajout d'un exercice à une séance de musculation planifiée.
+/// Formulaire d'ajout à une séance de musculation planifiée : exercice, superset ou dropset.
 struct AddPlannedExerciseView: View {
-    let onSave: (PlannedExerciseDraft) -> Void
+    /// Un exercice, les exercices d'un superset, ou les paliers d'un dropset.
+    let onSave: ([PlannedExerciseDraft]) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \ExerciseDefinition.name) private var exerciseLibrary: [ExerciseDefinition]
 
-    @State private var muscleGroup: String?
-    @State private var exerciseName: String = ""
     @State private var technique: SetTechnique = .normal
-    @State private var resistanceMode: ResistanceMode = .poidsLibre
-    @State private var targetSets: String = ""
-    @State private var targetWeight: String = ""
-    @State private var isRepsRange = true
-    @State private var targetRepsMin: String = ""
-    @State private var targetRepsMax: String = ""
+    @State private var sets = ""
+    /// L'exercice des onglets Classique et Dropset.
+    @State private var single = ExerciseTarget()
+    @State private var supersetExercises = [ExerciseTarget(), ExerciseTarget()]
+    @State private var steps = DropStep.initial
+    @State private var isEditingList = false
 
-    private var exerciseNamesForGroup: [String] {
+    private func exerciseNames(for muscleGroup: String?) -> [String] {
         guard let muscleGroup else { return [] }
         return exerciseLibrary
             .filter { $0.muscleGroup == muscleGroup }
@@ -57,110 +78,57 @@ struct AddPlannedExerciseView: View {
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
-    private var canSave: Bool {
-        !exerciseName.isEmpty
-            && Int(targetSets) != nil
-            && (resistanceMode == .poidsDuCorps || Double(targetWeight) != nil)
-            && Int(targetRepsMin) != nil
-            && (isRepsRange ? Int(targetRepsMax) != nil : true)
-    }
+    private var canRemoveExercises: Bool { technique == .superset && supersetExercises.count > 2 }
+    private var canRemoveSteps: Bool { technique == .dropset && steps.count > 2 }
 
-    private var weightFieldLabel: String {
-        resistanceMode == .leste ? "Lest ajouté (kg)" : "Poids cible (kg)"
+    private var canSave: Bool {
+        guard Int(sets) != nil else { return false }
+        switch technique {
+        case .superset:
+            return supersetExercises.allSatisfy(\.isComplete)
+        case .dropset:
+            return !single.exerciseName.isEmpty && single.resistanceMode != .poidsDuCorps && steps.allSatisfy(\.isComplete)
+        default:
+            return single.isComplete
+        }
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    AppMenuField(
-                        label: "Groupe musculaire",
-                        options: MuscleGroupStyle.order.map { ($0, $0) },
-                        selection: $muscleGroup,
-                        required: true
+                    AppSegmentedControl(
+                        options: [SetTechnique.normal, .superset, .dropset].map { ($0, $0.label) },
+                        selection: $technique
                     )
-                    .onChange(of: muscleGroup) { _, _ in
-                        exerciseName = ""
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+
+                Section {
+                    LabeledContent {
+                        TextField("0", text: $sets)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                    } label: {
+                        fieldLabel("Nombre de séries", required: true)
                     }
+                } header: { formSectionHeader("Séries") }
 
-                    if muscleGroup != nil {
-                        AppMenuField(
-                            label: "Exercice",
-                            options: exerciseNamesForGroup.map { ($0, $0) },
-                            selection: Binding(
-                                get: { exerciseName.isEmpty ? nil : exerciseName },
-                                set: { exerciseName = $0 ?? "" }
-                            ),
-                            required: true
+                switch technique {
+                case .superset:
+                    supersetSections
+                case .dropset:
+                    exerciseSection($single, title: "Exercice", withTargets: false) { EmptyView() }
+                    if !single.exerciseName.isEmpty {
+                        DropStepsSection(
+                            steps: $steps,
+                            isEditing: $isEditingList,
+                            weightLabel: single.resistanceMode == .leste ? "Lest (kg)" : "Poids (kg)"
                         )
                     }
-                } header: { formSectionHeader("Muscle ciblé") }
-
-                if muscleGroup != nil {
-                    Section {
-                        AppMenuField(
-                            label: "Type",
-                            options: SetTechnique.allCases.map { ($0, $0.label) },
-                            selection: $technique,
-                            required: true,
-                            showsLabel: false
-                        )
-                    } header: { formSectionHeader("Type de série", required: true) }
-
-                    Section {
-                        AppMenuField(
-                            label: "Mode",
-                            options: ResistanceMode.allCases.map { ($0, $0.rawValue) },
-                            selection: $resistanceMode,
-                            required: true,
-                            showsLabel: false
-                        )
-                    } header: { formSectionHeader("Mode de résistance", required: true) }
-
-                    Section {
-                        LabeledContent {
-                            TextField("0", text: $targetSets)
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                        } label: {
-                            fieldLabel("Nombre de séries", required: true)
-                        }
-                        if resistanceMode != .poidsDuCorps {
-                            LabeledContent {
-                                TextField("0", text: $targetWeight)
-                                    .keyboardType(.decimalPad)
-                                    .multilineTextAlignment(.trailing)
-                            } label: {
-                                fieldLabel(weightFieldLabel, required: true)
-                            }
-                        }
-                    } header: { formSectionHeader("Séries") }
-
-                    Section {
-                        AppSegmentedControl(options: [(true, "Fourchette"), (false, "Précis")], selection: $isRepsRange)
-                            .listRowInsets(EdgeInsets())
-                            .padding(4)
-                        if isRepsRange {
-                            LabeledContent {
-                                TextField("0", text: $targetRepsMin)
-                                    .keyboardType(.numberPad)
-                                    .multilineTextAlignment(.trailing)
-                            } label: {
-                                fieldLabel("Min", required: true)
-                            }
-                            LabeledContent {
-                                TextField("0", text: $targetRepsMax)
-                                    .keyboardType(.numberPad)
-                                    .multilineTextAlignment(.trailing)
-                            } label: {
-                                fieldLabel("Max", required: true)
-                            }
-                        } else {
-                            TextField("0", text: $targetRepsMin)
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                        }
-                    } header: { formSectionHeader("Répétitions", required: !isRepsRange) }
+                default:
+                    exerciseSection($single, title: "Exercice", withTargets: true) { EmptyView() }
                 }
             }
             .navigationTitle("Nouvel exercice")
@@ -171,22 +139,148 @@ struct AddPlannedExerciseView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Ajouter") {
-                        var draft = PlannedExerciseDraft()
-                        draft.muscleGroup = muscleGroup ?? ""
-                        draft.exerciseName = exerciseName
-                        draft.technique = technique
-                        draft.resistanceMode = resistanceMode
-                        draft.targetSets = targetSets
-                        draft.targetWeight = targetWeight
-                        draft.isRepsRange = isRepsRange
-                        draft.targetRepsMin = targetRepsMin
-                        draft.targetRepsMax = isRepsRange ? targetRepsMax : targetRepsMin
-                        onSave(draft)
+                        onSave(drafts())
                         dismiss()
                     }
                     .disabled(!canSave)
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
+            .environment(\.editMode, .constant(isEditingList && (canRemoveExercises || canRemoveSteps) ? .active : .inactive))
+            .onChange(of: technique) { _, newValue in
+                isEditingList = false
+                // Au poids du corps, il n'y a pas de charge à baisser d'un palier à l'autre.
+                if newValue == .dropset && single.resistanceMode == .poidsDuCorps { single.resistanceMode = .leste }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var supersetSections: some View {
+        if isEditingList && canRemoveExercises {
+            // iOS ne supprime que des lignes : en mode « Modifier », chaque exercice en devient une.
+            Section {
+                ForEach(supersetExercises) { target in
+                    let number = (supersetExercises.firstIndex { $0.id == target.id } ?? 0) + 1
+                    Text("\(number). \(target.exerciseName.isEmpty ? "Exercice à choisir" : target.exerciseName)")
+                }
+                .onDelete { offsets in
+                    supersetExercises.remove(atOffsets: offsets)
+                    if supersetExercises.count <= 2 { isEditingList = false }
+                }
+            } header: {
+                HStack {
+                    formSectionHeader("Exercices")
+                    Spacer()
+                    EditListButton(isEditing: $isEditingList)
+                }
+            }
+        } else {
+            ForEach($supersetExercises) { $target in
+                let index = supersetExercises.firstIndex { $0.id == target.id } ?? 0
+                exerciseSection($target, title: "Exercice \(index + 1)", withTargets: true) {
+                    if index == 0 && canRemoveExercises { EditListButton(isEditing: $isEditingList) }
+                }
+            }
+            Section {
+                AddRowButton(title: "Ajouter un exercice") { supersetExercises.append(ExerciseTarget()) }
+            }
+        }
+    }
+
+    /// `withTargets` : charge et répétitions visées, remplacées par les paliers en dropset.
+    private func exerciseSection<Action: View>(
+        _ target: Binding<ExerciseTarget>,
+        title: String,
+        withTargets: Bool,
+        @ViewBuilder headerAction: () -> Action
+    ) -> some View {
+        let value = target.wrappedValue
+        let action = headerAction()
+        return Section {
+            AppMenuField(
+                label: "Groupe musculaire",
+                options: MuscleGroupStyle.order.map { ($0, $0) },
+                selection: target.muscleGroup,
+                required: true
+            )
+            .onChange(of: value.muscleGroup) { _, group in
+                if !exerciseNames(for: group).contains(target.wrappedValue.exerciseName) { target.wrappedValue.exerciseName = "" }
+            }
+
+            if value.muscleGroup != nil {
+                AppMenuField(
+                    label: "Exercice",
+                    options: exerciseNames(for: value.muscleGroup).map { ($0, $0) },
+                    selection: Binding(
+                        get: { value.exerciseName.isEmpty ? nil : value.exerciseName },
+                        set: { target.wrappedValue.exerciseName = $0 ?? "" }
+                    ),
+                    required: true
+                )
+            }
+
+            if !value.exerciseName.isEmpty {
+                AppMenuField(
+                    label: "Mode",
+                    options: ResistanceMode.allCases.filter { withTargets || $0 != .poidsDuCorps }.map { ($0, $0.rawValue) },
+                    selection: target.resistanceMode,
+                    required: true
+                )
+                if withTargets {
+                    targetFields(target)
+                }
+            }
+        } header: {
+            HStack {
+                formSectionHeader(title)
+                Spacer()
+                action
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func targetFields(_ target: Binding<ExerciseTarget>) -> some View {
+        let value = target.wrappedValue
+        if value.resistanceMode != .poidsDuCorps {
+            WeightRow(label: value.resistanceMode == .leste ? "Lest ajouté (kg)" : "Poids cible (kg)", binding: target.weight)
+        }
+        AppSegmentedControl(options: [(true, "Fourchette"), (false, "Précis")], selection: target.isRepsRange)
+            .listRowInsets(EdgeInsets())
+            .padding(4)
+        repsRow(value.isRepsRange ? "Min" : "Répétitions", text: target.repsMin)
+        if value.isRepsRange {
+            repsRow("Max", text: target.repsMax)
+        }
+    }
+
+    private func repsRow(_ label: String, text: Binding<String>) -> some View {
+        LabeledContent {
+            TextField("0", text: text)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+        } label: {
+            fieldLabel(label, required: true)
+        }
+    }
+
+    private func drafts() -> [PlannedExerciseDraft] {
+        switch technique {
+        case .superset:
+            let groupId = UUID()
+            return supersetExercises.map { $0.draft(technique: .superset, sets: sets, groupId: groupId) }
+        case .dropset:
+            let groupId = UUID()
+            return steps.map { step in
+                var palier = single
+                palier.weight = step.weight
+                palier.isRepsRange = false
+                palier.repsMin = step.reps
+                return palier.draft(technique: .dropset, sets: sets, groupId: groupId)
+            }
+        default:
+            return [single.draft(technique: .normal, sets: sets, groupId: nil)]
         }
     }
 }

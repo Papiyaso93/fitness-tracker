@@ -50,14 +50,19 @@ struct EditSessionView: View {
             draft.muscleGroup = exercise.muscleGroup
             draft.exerciseName = exercise.exerciseName
             draft.technique = exercise.technique
+            draft.groupId = exercise.groupId
             draft.resistanceMode = exercise.resistanceMode
             draft.targetSets = String(exercise.targetSets)
-            draft.targetWeight = exercise.targetWeight.map { $0.formatted() } ?? ""
+            draft.targetWeight = exercise.targetWeight.map { WeightFormat.string($0) } ?? ""
             draft.isRepsRange = exercise.isRepsRange
             draft.targetRepsMin = String(exercise.targetRepsMin)
             draft.targetRepsMax = String(exercise.targetRepsMax)
             return draft
         })
+    }
+
+    private var draftBlocks: [PlannedBlock<PlannedExerciseDraft>] {
+        PlannedBlock.build(from: exerciseDrafts)
     }
 
     private var canSave: Bool {
@@ -107,26 +112,12 @@ struct EditSessionView: View {
                     } header: { formSectionHeader("Plan de la séance") }
                 } else {
                     Section {
-                        ForEach(exerciseDrafts) { draft in
+                        ForEach(draftBlocks) { block in
                             HStack(alignment: .top, spacing: 10) {
-                                Text("\((exerciseDrafts.firstIndex(where: { $0.id == draft.id }) ?? 0) + 1)")
-                                    .font(.app(size: 13, weight: .medium))
-                                    .foregroundStyle(AppTheme.textSecondary)
-                                    .frame(width: 16, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    if !draft.muscleGroup.isEmpty {
-                                        MuscleGroupTag(group: draft.muscleGroup)
-                                    }
-                                    Text(draft.exerciseName)
-                                        .foregroundStyle(AppTheme.textPrimary)
-                                        .fontWeight(.medium)
-                                    Text(draft.summary)
-                                        .font(.app(size: 12))
-                                        .foregroundStyle(AppTheme.textSecondary)
-                                }
-                                Spacer(minLength: 0)
+                                PlannedBlockView(block: block)
                                 Button {
-                                    exerciseDrafts.removeAll { $0.id == draft.id }
+                                    let ids = Set(block.items.map(\.id))
+                                    exerciseDrafts.removeAll { ids.contains($0.id) }
                                 } label: {
                                     Image(systemName: "trash").foregroundStyle(.red)
                                 }
@@ -135,7 +126,9 @@ struct EditSessionView: View {
                             .padding(.vertical, 6)
                         }
                         .onMove { source, destination in
-                            exerciseDrafts.move(fromOffsets: source, toOffset: destination)
+                            var blocks = draftBlocks
+                            blocks.move(fromOffsets: source, toOffset: destination)
+                            exerciseDrafts = blocks.flatMap(\.items)
                         }
                         Button {
                             showingAddExercise = true
@@ -154,7 +147,7 @@ struct EditSessionView: View {
                         HStack {
                             formSectionHeader("Plan de la séance")
                             Spacer()
-                            if exerciseDrafts.count > 1 {
+                            if draftBlocks.count > 1 {
                                 EditButton()
                                     .font(.app(size: 12))
                                     .textCase(nil)
@@ -189,8 +182,8 @@ struct EditSessionView: View {
                 }
             }
             .sheet(isPresented: $showingAddExercise) {
-                AddPlannedExerciseView { draft in
-                    exerciseDrafts.append(draft)
+                AddPlannedExerciseView { drafts in
+                    exerciseDrafts.append(contentsOf: drafts)
                 }
             }
         }
@@ -229,11 +222,12 @@ struct EditSessionView: View {
                     technique: draft.technique,
                     resistanceMode: draft.resistanceMode,
                     targetSets: Int(draft.targetSets) ?? 0,
-                    targetWeight: Double(draft.targetWeight),
+                    targetWeight: parseDecimal(draft.targetWeight),
                     isRepsRange: draft.isRepsRange,
                     targetRepsMin: Int(draft.targetRepsMin) ?? 0,
                     targetRepsMax: Int(draft.targetRepsMax) ?? (Int(draft.targetRepsMin) ?? 0),
-                    order: index
+                    order: index,
+                    groupId: draft.groupId
                 )
                 exercise.session = session
                 context.insert(exercise)

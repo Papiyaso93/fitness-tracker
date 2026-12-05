@@ -85,6 +85,67 @@ extension PlannedSetEntry {
     }
 }
 
+/// Ce qu'il faut d'un exercice planifié (enregistré ou en brouillon) pour l'afficher dans un plan.
+protocol PlannedItem: Identifiable where ID == UUID {
+    var muscleGroup: String { get }
+    var exerciseName: String { get }
+    var technique: SetTechnique { get }
+    var resistanceMode: ResistanceMode { get }
+    var groupId: UUID? { get }
+    var plannedSets: Int { get }
+    var plannedWeight: Double? { get }
+    var repsLabel: String { get }
+}
+
+extension PlannedItem {
+    /// "20 kg × 8-10 reps", sur le modèle des séries réalisées.
+    var targetLabel: String {
+        let load: String?
+        switch resistanceMode {
+        case .poidsLibre, .machine, .elastique:
+            load = plannedWeight.map { "\(WeightFormat.string($0)) kg" }
+        case .poidsDuCorps:
+            load = nil
+        case .leste:
+            load = plannedWeight.map { $0 == 0 ? "Poids du corps" : "+\(WeightFormat.string($0)) kg" }
+        }
+        let text = [load, "\(repsLabel) reps"].compactMap { $0 }.joined(separator: " × ")
+        return text.replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+}
+
+extension PlannedExercise: PlannedItem {
+    var plannedSets: Int { targetSets }
+    var plannedWeight: Double? { targetWeight }
+}
+
+/// Une ligne d'un plan de séance : un exercice, un superset ou un dropset.
+struct PlannedBlock<Item: PlannedItem>: Identifiable {
+    let items: [Item]
+    var id: UUID { items[0].id }
+    var technique: SetTechnique { items.count > 1 ? items[0].technique : .normal }
+    var setsLabel: String {
+        let sets = items[0].plannedSets
+        return "\(sets) série\(sets > 1 ? "s" : "")"
+    }
+
+    /// `items` doit être dans l'ordre du plan.
+    static func build(from items: [Item]) -> [PlannedBlock] {
+        var blocks: [[Item]] = []
+        var indexByGroup: [UUID: Int] = [:]
+        for item in items {
+            let group = item.technique == .superset || item.technique == .dropset ? item.groupId : nil
+            if let group, let index = indexByGroup[group] {
+                blocks[index].append(item)
+            } else {
+                if let group { indexByGroup[group] = blocks.count }
+                blocks.append([item])
+            }
+        }
+        return blocks.map { PlannedBlock(items: $0) }
+    }
+}
+
 /// Saisie décimale : le pavé numérique français produit une virgule, que `Double` refuse.
 func parseDecimal(_ text: String) -> Double? {
     Double(text.replacingOccurrences(of: ",", with: "."))

@@ -113,6 +113,7 @@ struct PlannedExerciseDTO: Codable {
     var isRepsRange: Bool
     var targetRepsMin: Int
     var targetRepsMax: Int
+    var groupId: UUID?
 }
 
 struct SetEntryDTO: Codable {
@@ -289,7 +290,8 @@ enum BilanExportBuilder {
             targetWeight: exercise.targetWeight,
             isRepsRange: exercise.isRepsRange,
             targetRepsMin: exercise.targetRepsMin,
-            targetRepsMax: exercise.targetRepsMax
+            targetRepsMax: exercise.targetRepsMax,
+            groupId: exercise.groupId
         )
     }
 
