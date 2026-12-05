@@ -6,8 +6,8 @@ import SwiftData
 struct LogPlannedSetView: View {
     let completion: SessionCompletion
     let suggestedExercises: [PlannedExercise]
-    /// Paliers du dropset en cours de modification ; vide pour une nouvelle saisie.
-    private let editedDropset: [PlannedSetEntry]
+    /// Entrées du dropset ou du superset en cours de modification ; vide pour une nouvelle saisie.
+    private let editedEntries: [PlannedSetEntry]
 
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toast
@@ -22,7 +22,9 @@ struct LogPlannedSetView: View {
     @State private var technique: SetTechnique = .normal
     @State private var steps: [DropStep] = [DropStep(), DropStep()]
     @FocusState private var focusedField: StepField?
-    @State private var isEditingSteps = false
+    @State private var supersetExercises: [ExerciseDraft] = [ExerciseDraft(), ExerciseDraft()]
+    /// Mode « Modifier » : suppression de paliers (dropset) ou d'exercices (superset).
+    @State private var isEditingList = false
     /// Relation `completion.setEntries` non fiable depuis une sheet — voir `LogCycleSessionView`.
     @Query private var allSetEntries: [PlannedSetEntry]
 
@@ -46,44 +48,57 @@ struct LogPlannedSetView: View {
         case reps(UUID)
     }
 
-    init(completion: SessionCompletion, suggestedExercises: [PlannedExercise], editedDropset: [PlannedSetEntry] = []) {
+    init(completion: SessionCompletion, suggestedExercises: [PlannedExercise], editedEntries: [PlannedSetEntry] = []) {
         self.completion = completion
         self.suggestedExercises = suggestedExercises
-        self.editedDropset = editedDropset
-        guard let first = editedDropset.first else { return }
-        _technique = State(initialValue: .dropset)
+        self.editedEntries = editedEntries
+        guard let first = editedEntries.first else { return }
+        _technique = State(initialValue: first.technique)
+        _sensation = State(initialValue: first.sensation)
+        if first.technique == .superset {
+            _supersetExercises = State(initialValue: editedEntries.map { ExerciseDraft(entry: $0) })
+            // D'anciens supersets peuvent avoir un commentaire par série : aucun n'est perdu.
+            _comment = State(initialValue: editedEntries.compactMap(\.comment).joined(separator: " · "))
+            return
+        }
         _muscleGroup = State(initialValue: first.muscleGroup)
         _exerciseName = State(initialValue: first.exerciseName)
         _resistanceMode = State(initialValue: first.resistanceMode)
         _bodyWeight = State(initialValue: first.bodyWeight.map { WeightFormat.string($0) } ?? "")
-        _sensation = State(initialValue: first.sensation)
         _comment = State(initialValue: first.comment ?? "")
-        _steps = State(initialValue: Self.dropSteps(from: editedDropset))
+        _steps = State(initialValue: Self.dropSteps(from: editedEntries))
     }
 
     private static func dropSteps(from entries: [PlannedSetEntry]) -> [DropStep] {
         entries.map { DropStep(weight: $0.weight.map { WeightFormat.string($0) } ?? "", reps: String($0.reps)) }
     }
 
-    private var isEditing: Bool { !editedDropset.isEmpty }
+    private var isEditing: Bool { !editedEntries.isEmpty }
     private var isDropset: Bool { technique == .dropset }
+    private var isSuperset: Bool { technique == .superset }
+
+    private var techniqueNoun: String { isSuperset ? "superset" : "dropset" }
 
     private var latestBodyWeight: Double? {
         metricEntries.filter { $0.type == .poids }.sorted { $0.date > $1.date }.first?.value
     }
 
     private var defaultCoefficient: Double {
-        if let definition = selectedExerciseDefinition {
+        coefficient(forExerciseNamed: exerciseName, muscleGroup: muscleGroup)
+    }
+
+    private func coefficient(forExerciseNamed name: String, muscleGroup: String?) -> Double {
+        if let definition = definition(named: name, muscleGroup: muscleGroup) {
             return definition.tonnageCoefficient
         }
-        return BodyweightCoefficients.defaultCoefficient(forExerciseNamed: exerciseName.isEmpty ? (muscleGroup ?? "") : exerciseName)
+        return BodyweightCoefficients.defaultCoefficient(forExerciseNamed: name.isEmpty ? (muscleGroup ?? "") : name)
     }
 
     private var previousBlock: LoggedSetBlock? {
         let entries = allSetEntries
             .filter { $0.completion?.id == completion.id }
             .sorted { $0.date < $1.date }
-        return LoggedSetBlock.build(from: entries).last { $0.isDropset == isDropset }
+        return LoggedSetBlock.build(from: entries).last { $0.technique == technique }
     }
 
     /// Au poids du corps, il n'y a pas de charge à baisser — le cas lesté → poids du corps se
@@ -93,10 +108,14 @@ struct LogPlannedSetView: View {
     }
 
     private var selectedExerciseDefinition: ExerciseDefinition? {
-        exerciseLibrary.first { $0.name == exerciseName && $0.muscleGroup == muscleGroup }
+        definition(named: exerciseName, muscleGroup: muscleGroup)
     }
 
-    private var exerciseNamesForGroup: [String] {
+    private func definition(named name: String, muscleGroup: String?) -> ExerciseDefinition? {
+        exerciseLibrary.first { $0.name == name && $0.muscleGroup == muscleGroup }
+    }
+
+    private func exerciseNames(for muscleGroup: String?) -> [String] {
         guard let muscleGroup else { return [] }
         let planNames = suggestedExercises.filter { $0.muscleGroup == muscleGroup }.map(\.exerciseName)
         let libraryNames = exerciseLibrary.filter { $0.muscleGroup == muscleGroup }.map(\.name)
@@ -110,8 +129,7 @@ struct LogPlannedSetView: View {
                     Section {
                         AppSegmentedControl(
                             options: [SetTechnique.normal, .superset, .dropset].map { ($0, $0.label) },
-                            selection: $technique,
-                            disabledValues: [.superset]
+                            selection: $technique
                         )
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
@@ -122,98 +140,79 @@ struct LogPlannedSetView: View {
                     }
                 }
 
-                Section {
-                    AppMenuField(
-                        label: "Groupe musculaire",
-                        options: MuscleGroupStyle.order.map { ($0, $0) },
-                        selection: $muscleGroup,
-                        required: true
-                    )
-                    .onChange(of: muscleGroup) { _, _ in
-                        if !exerciseNamesForGroup.contains(exerciseName) { exerciseName = "" }
-                    }
-
-                    if muscleGroup != nil {
+                if isSuperset {
+                    supersetSections
+                    Section {
+                        sensationField
+                    } header: { formSectionHeader("Ressenti") }
+                    commentSection
+                    deleteSection
+                } else {
+                    Section {
                         AppMenuField(
-                            label: "Exercice",
-                            options: exerciseNamesForGroup.map { ($0, $0) },
-                            selection: Binding(
-                                get: { exerciseName.isEmpty ? nil : exerciseName },
-                                set: { exerciseName = $0 ?? "" }
-                            ),
+                            label: "Groupe musculaire",
+                            options: MuscleGroupStyle.order.map { ($0, $0) },
+                            selection: $muscleGroup,
                             required: true
                         )
+                        .onChange(of: muscleGroup) { _, _ in
+                            if !exerciseNames(for: muscleGroup).contains(exerciseName) { exerciseName = "" }
+                        }
+
+                        if muscleGroup != nil {
+                            AppMenuField(
+                                label: "Exercice",
+                                options: exerciseNames(for: muscleGroup).map { ($0, $0) },
+                                selection: Binding(
+                                    get: { exerciseName.isEmpty ? nil : exerciseName },
+                                    set: { exerciseName = $0 ?? "" }
+                                ),
+                                required: true
+                            )
+                        }
+                    } header: { formSectionHeader("Muscle ciblé") }
+
+                    if !exerciseName.isEmpty {
+                        Section {
+                            AppMenuField(
+                                label: "Mode",
+                                options: availableModes.map { ($0, $0.rawValue) },
+                                selection: $resistanceMode,
+                                required: true,
+                                showsLabel: false
+                            )
+                            if isDropset && resistanceMode == .leste {
+                                WeightRow(label: "Poids corps (kg)", binding: $bodyWeight)
+                            }
+                        } header: { formSectionHeader("Mode de résistance", required: true) }
+
+                        if isDropset {
+                            stepsSection
+                            Section {
+                                sensationField
+                            } header: { formSectionHeader("Ressenti") }
+                        } else {
+                            Section {
+                                weightFields
+                                LabeledContent {
+                                    TextField("0", text: $reps)
+                                        .keyboardType(.numberPad)
+                                        .multilineTextAlignment(.trailing)
+                                } label: {
+                                    fieldLabel("Répétitions", required: true)
+                                }
+                                sensationField
+                            } header: { formSectionHeader("Série") }
+                        }
                     }
 
-                    if let definition = selectedExerciseDefinition, !definition.primaryMuscles.isEmpty {
-                        VStack(alignment: .leading, spacing: 3) {
-                            (Text("Principal : ").foregroundStyle(AppTheme.textSecondary)
-                                + Text(definition.primaryMuscles.joined(separator: ", ")).foregroundStyle(AppTheme.secondary))
-                                .font(.app(size: 12, weight: .medium))
-                            if !definition.secondaryMuscles.isEmpty {
-                                (Text("Secondaire : ").foregroundStyle(AppTheme.textSecondary)
-                                    + Text(definition.secondaryMuscles.joined(separator: ", ")).foregroundStyle(AppTheme.textSecondary))
-                                    .font(.app(size: 12))
-                            }
-                        }
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(AppTheme.secondary.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
-                    }
-                } header: { formSectionHeader("Muscle ciblé") }
-
-                if !exerciseName.isEmpty {
-                    Section {
-                        AppMenuField(
-                            label: "Mode",
-                            options: availableModes.map { ($0, $0.rawValue) },
-                            selection: $resistanceMode,
-                            required: true,
-                            showsLabel: false
-                        )
-                        if isDropset && resistanceMode == .leste {
-                            weightRow(label: "Poids corps (kg)", required: true, binding: $bodyWeight)
-                        }
-                    } header: { formSectionHeader("Mode de résistance", required: true) }
-
-                    if isDropset {
-                        stepsSection
-                        Section {
-                            sensationField
-                        } header: { formSectionHeader("Ressenti") }
-                    } else {
-                        Section {
-                            weightFields
-                            LabeledContent {
-                                TextField("0", text: $reps)
-                                    .keyboardType(.numberPad)
-                                    .multilineTextAlignment(.trailing)
-                            } label: {
-                                fieldLabel("Répétitions", required: true)
-                            }
-                            sensationField
-                        } header: { formSectionHeader("Série") }
-                    }
-
-                    Section {
-                        TextField("Optionnel", text: $comment, axis: .vertical)
-                    } header: { formSectionHeader("Commentaire") }
-
-                    if isEditing {
-                        Section {
-                            Button("Supprimer ce dropset", role: .destructive) {
-                                editedDropset.forEach { context.delete($0) }
-                                toast.showDeleted("Dropset supprimé", context: context)
-                                dismiss()
-                            }
-                        }
+                    if !exerciseName.isEmpty {
+                        commentSection
+                        deleteSection
                     }
                 }
             }
-            .navigationTitle(isEditing ? "Modifier le dropset" : "Nouvelle série")
+            .navigationTitle(isEditing ? "Modifier le \(techniqueNoun)" : "Nouvelle série")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -225,18 +224,106 @@ struct LogPlannedSetView: View {
                 }
             }
             .scrollDismissesKeyboard(.immediately)
-            // Mode édition natif, activé par « Modifier » : rond rouge à gauche de chaque palier.
-            .environment(\.editMode, .constant(isEditingSteps && canRemoveSteps ? .active : .inactive))
+            // Mode édition natif, activé par « Modifier » : rond rouge à gauche de chaque ligne.
+            .environment(\.editMode, .constant(isEditingList && (canRemoveSteps || canRemoveExercises) ? .active : .inactive))
             .onChange(of: technique) { _, _ in
                 if !availableModes.contains(resistanceMode) { resistanceMode = .leste }
-                isEditingSteps = false
+                isEditingList = false
                 reusedFromPrevious = false
             }
             .onAppear {
-                if bodyWeight.isEmpty, let latestBodyWeight {
-                    bodyWeight = String(format: "%.1f", latestBodyWeight)
+                if bodyWeight.isEmpty { bodyWeight = latestBodyWeightText }
+                for index in supersetExercises.indices where supersetExercises[index].bodyWeight.isEmpty {
+                    supersetExercises[index].bodyWeight = latestBodyWeightText
                 }
             }
+        }
+    }
+
+    private var latestBodyWeightText: String {
+        latestBodyWeight.map { String(format: "%.1f", $0) } ?? ""
+    }
+
+    private var commentSection: some View {
+        Section {
+            TextField("Optionnel", text: $comment, axis: .vertical)
+        } header: { formSectionHeader("Commentaire") }
+    }
+
+    @ViewBuilder
+    private var deleteSection: some View {
+        if isEditing {
+            Section {
+                Button("Supprimer ce \(techniqueNoun)", role: .destructive) {
+                    editedEntries.forEach { context.delete($0) }
+                    toast.showDeleted("\(techniqueNoun.capitalized) supprimé", context: context)
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    // MARK: - Exercices du superset
+
+    /// Un superset garde au moins deux exercices : la suppression n'apparaît qu'à partir du troisième.
+    private var canRemoveExercises: Bool { isSuperset && supersetExercises.count > 2 }
+
+    @ViewBuilder
+    private var supersetSections: some View {
+        if isEditingList && canRemoveExercises {
+            // iOS ne supprime que des lignes : en mode « Modifier », chaque exercice en devient une.
+            Section {
+                ForEach(supersetExercises) { draft in
+                    let number = (supersetExercises.firstIndex { $0.id == draft.id } ?? 0) + 1
+                    Text("\(number). \(draft.exerciseName.isEmpty ? "Exercice à choisir" : draft.exerciseName)")
+                }
+                .onDelete(perform: removeExercises)
+            } header: {
+                HStack {
+                    formSectionHeader("Exercices")
+                    Spacer()
+                    editListButton
+                }
+            }
+        } else {
+            ForEach($supersetExercises) { $draft in
+                let index = supersetExercises.firstIndex { $0.id == draft.id } ?? 0
+                SupersetExerciseSection(
+                    draft: $draft,
+                    number: index + 1,
+                    exerciseNames: exerciseNames(for:)
+                ) {
+                    if index == 0 && canRemoveExercises { editListButton }
+                }
+            }
+            Section {
+                addRowButton("Ajouter un exercice") {
+                    supersetExercises.append(ExerciseDraft(bodyWeight: latestBodyWeightText))
+                }
+            }
+        }
+    }
+
+    private func removeExercises(at offsets: IndexSet) {
+        supersetExercises.remove(atOffsets: offsets)
+        if supersetExercises.count <= 2 { isEditingList = false }
+    }
+
+    private var editListButton: some View {
+        Button(isEditingList ? "OK" : "Modifier") {
+            focusedField = nil
+            withAnimation { isEditingList.toggle() }
+        }
+        .font(.app(size: 13, weight: .medium))
+        .foregroundStyle(AppTheme.accent)
+        .textCase(nil)
+    }
+
+    private func addRowButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: "plus")
+                .fontWeight(.medium)
+                .foregroundStyle(AppTheme.accent)
         }
     }
 
@@ -251,7 +338,10 @@ struct LogPlannedSetView: View {
 
     @ViewBuilder
     private func previousBlockBanner(_ block: LoggedSetBlock) -> some View {
-        let noun = isDropset ? "le dropset précédent" : "la série précédente"
+        let noun = technique == .normal ? "la série précédente" : "le \(techniqueNoun) précédent"
+        let summary = isSuperset
+            ? block.entries.map(\.exerciseName).joined(separator: " + ")
+            : "\(block.entries[0].exerciseName) · \(block.setChain)"
         if !reusedFromPrevious {
             Button {
                 applyPrevious(block)
@@ -263,7 +353,7 @@ struct LogPlannedSetView: View {
                         Text("Reprendre \(noun)")
                             .font(.app(size: 13, weight: .medium))
                             .underline()
-                        Text("(\(block.entries[0].exerciseName) · \(block.setChain))")
+                        Text("(\(summary))")
                             .font(.app(size: 13))
                     }
                 }
@@ -279,7 +369,7 @@ struct LogPlannedSetView: View {
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         } else {
             HStack {
-                Label(isDropset ? "Repris du dropset précédent" : "Repris de la série précédente", systemImage: "checkmark.circle.fill")
+                Label(technique == .normal ? "Repris de la série précédente" : "Repris du \(techniqueNoun) précédent", systemImage: "checkmark.circle.fill")
                     .font(.app(size: 13, weight: .medium))
                     .foregroundStyle(AppTheme.secondary)
                 Spacer()
@@ -318,26 +408,12 @@ struct LogPlannedSetView: View {
             }
             .onDelete(perform: canRemoveSteps ? removeSteps : nil)
 
-            Button {
-                addStep()
-            } label: {
-                Label("Ajouter un palier", systemImage: "plus")
-                    .fontWeight(.medium)
-                    .foregroundStyle(AppTheme.accent)
-            }
+            addRowButton("Ajouter un palier") { addStep() }
         } header: {
             HStack {
                 formSectionHeader("Paliers", required: true)
                 Spacer()
-                if canRemoveSteps {
-                    Button(isEditingSteps ? "OK" : "Modifier") {
-                        focusedField = nil
-                        withAnimation { isEditingSteps.toggle() }
-                    }
-                    .font(.app(size: 13, weight: .medium))
-                    .foregroundStyle(AppTheme.accent)
-                    .textCase(nil)
-                }
+                if canRemoveSteps { editListButton }
             }
         }
     }
@@ -369,7 +445,7 @@ struct LogPlannedSetView: View {
         focusedField = nil
         steps.remove(atOffsets: offsets)
         // Sinon un troisième palier ajouté ensuite rouvrirait le mode édition tout seul.
-        if steps.count <= 2 { isEditingSteps = false }
+        if steps.count <= 2 { isEditingList = false }
     }
 
     private func addStep() {
@@ -380,6 +456,7 @@ struct LogPlannedSetView: View {
     }
 
     private var canSave: Bool {
+        if isSuperset { return supersetExercises.count >= 2 && supersetExercises.allSatisfy(\.isComplete) }
         guard !exerciseName.isEmpty else { return false }
         guard isDropset else { return Int(reps) != nil && requiredWeightsFilled }
         if resistanceMode == .leste && parseDecimal(bodyWeight) == nil { return false }
@@ -390,57 +467,23 @@ struct LogPlannedSetView: View {
     private var weightFields: some View {
         switch resistanceMode {
         case .poidsLibre, .machine:
-            weightRow(label: "Poids (kg)", required: true, binding: $weight)
+            WeightRow(label: "Poids (kg)", binding: $weight)
         case .poidsDuCorps:
-            weightRow(
-                label: "Poids corps (kg)",
-                required: true,
-                binding: $bodyWeight,
+            WeightRow(label: "Poids corps (kg)", binding: $bodyWeight,
                 notes: [
                     latestBodyWeight != nil ? "Pré-rempli depuis ta dernière pesée" : nil,
                     "Coefficient tonnage : \(String(format: "%.2f", defaultCoefficient))"
                 ].compactMap { $0 }
             )
         case .leste:
-            weightRow(label: "Poids corps (kg)", required: true, binding: $bodyWeight)
-            weightRow(
-                label: "Lest ajouté (kg)",
-                required: true,
-                binding: $addedWeight,
+            WeightRow(label: "Poids corps (kg)", binding: $bodyWeight)
+            WeightRow(label: "Lest ajouté (kg)", binding: $addedWeight,
                 notes: ["Coefficient tonnage (poids total) : \(String(format: "%.2f", defaultCoefficient))"]
             )
         case .elastique:
-            weightRow(
-                label: "Résistance (kg)",
-                required: true,
-                binding: $weight,
+            WeightRow(label: "Résistance (kg)", binding: $weight,
                 notes: ["Indicatif, non utilisé dans les calculs de tonnage."]
             )
-        }
-    }
-
-    /// Même disposition que "Répétitions" (label à gauche, valeur à droite, une seule ligne) —
-    /// `.lineLimit(1)` + `.layoutPriority(1)` empêchent l'astérisque de passer à la ligne suivante
-    /// en laissant le champ céder l'espace en premier. Les labels sont volontairement courts
-    /// ("Poids corps", "Lest ajouté", "Résistance") pour tenir sur une ligne avec l'astérisque sans
-    /// réduction de police. Les notes restent dans la même Form row que le champ pour ne pas faire
-    /// apparaître de séparateur entre elles et lui.
-    private func weightRow(label: String, required: Bool, binding: Binding<String>, notes: [String] = []) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledContent {
-                TextField("0", text: binding)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-            } label: {
-                fieldLabel(label, required: required)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-            }
-            ForEach(notes, id: \.self) { note in
-                Text(note)
-                    .font(.app(size: 12))
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
         }
     }
 
@@ -467,12 +510,19 @@ struct LogPlannedSetView: View {
 
     private func applyPrevious(_ block: LoggedSetBlock) {
         let entry = block.entries[0]
+        if isSuperset {
+            supersetExercises = block.entries.map { ExerciseDraft(entry: $0, fallbackBodyWeight: latestBodyWeightText) }
+            sensation = entry.sensation
+            isEditingList = false
+            reusedFromPrevious = true
+            return
+        }
         muscleGroup = entry.muscleGroup
         exerciseName = entry.exerciseName
         resistanceMode = entry.resistanceMode
         sensation = entry.sensation
         bodyWeight = entry.bodyWeight.map { String(format: "%.1f", $0) } ?? bodyWeight
-        if block.isDropset {
+        if isDropset {
             steps = Self.dropSteps(from: block.entries)
         } else {
             reps = String(entry.reps)
@@ -490,7 +540,8 @@ struct LogPlannedSetView: View {
         addedWeight = ""
         reps = ""
         steps = [DropStep(), DropStep()]
-        isEditingSteps = false
+        supersetExercises = [ExerciseDraft(bodyWeight: latestBodyWeightText), ExerciseDraft(bodyWeight: latestBodyWeightText)]
+        isEditingList = false
         sensation = .difficile
         reusedFromPrevious = false
     }
@@ -499,7 +550,9 @@ struct LogPlannedSetView: View {
 
     private func save() {
         guard canSave else { return }
-        if isDropset {
+        if isSuperset {
+            saveSuperset()
+        } else if isDropset {
             saveDropset()
         } else {
             guard let repsValue = Int(reps) else { return }
@@ -509,8 +562,34 @@ struct LogPlannedSetView: View {
         dismiss()
     }
 
+    private func saveSuperset() {
+        let start = editedEntries.first?.date ?? .now
+        let groupId = editedEntries.first?.groupId ?? UUID()
+        editedEntries.forEach { context.delete($0) }
+        for (index, draft) in supersetExercises.enumerated() {
+            guard let repsValue = Int(draft.reps) else { continue }
+            let entry = PlannedSetEntry(
+                date: start.addingTimeInterval(TimeInterval(index)),
+                exerciseName: draft.exerciseName,
+                muscleGroup: draft.muscleGroup ?? "",
+                resistanceMode: draft.resistanceMode,
+                weight: draft.weightValue,
+                bodyWeight: draft.usesBodyWeight ? parseDecimal(draft.bodyWeight) : nil,
+                reps: repsValue,
+                sensation: sensation,
+                comment: index == 0 && !comment.isEmpty ? comment : nil,
+                coefficient: draft.coefficient(default: coefficient(forExerciseNamed: draft.exerciseName, muscleGroup: draft.muscleGroup)),
+                technique: .superset,
+                groupId: groupId
+            )
+            entry.completion = completion
+            context.insert(entry)
+        }
+        toast.show(isEditing ? "Superset modifié" : "Superset ajouté")
+    }
+
     private func saveDropset() {
-        let original = editedDropset.first
+        let original = editedEntries.first
         let start = original?.date ?? .now
         let groupId = original?.groupId ?? UUID()
         // Le coefficient enregistré à l'époque est conservé tant que l'exercice ne change pas.
@@ -520,7 +599,7 @@ struct LogPlannedSetView: View {
         } else {
             coefficient = usesBodyWeight ? defaultCoefficient : 1.0
         }
-        editedDropset.forEach { context.delete($0) }
+        editedEntries.forEach { context.delete($0) }
         for (index, step) in steps.enumerated() {
             guard let stepWeight = parseDecimal(step.weight), let stepReps = Int(step.reps) else { continue }
             insertEntry(
