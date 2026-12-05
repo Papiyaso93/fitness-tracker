@@ -113,7 +113,8 @@ enum BilanRestoreImporter {
                     isRepsRange: exerciseDTO.isRepsRange,
                     targetRepsMin: exerciseDTO.targetRepsMin,
                     targetRepsMax: exerciseDTO.targetRepsMax,
-                    order: index
+                    order: index,
+                    groupId: exerciseDTO.groupId
                 )
                 exercise.session = session
                 context.insert(exercise)

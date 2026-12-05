@@ -16,6 +16,8 @@ final class PlannedExercise {
     var targetRepsMin: Int
     var targetRepsMax: Int
     var order: Int
+    /// Partagé par les exercices d'un superset, ou les paliers d'un dropset (une entrée par palier).
+    var groupId: UUID?
 
     var session: CycleSession?
 
@@ -29,7 +31,8 @@ final class PlannedExercise {
         isRepsRange: Bool,
         targetRepsMin: Int,
         targetRepsMax: Int,
-        order: Int = 0
+        order: Int = 0,
+        groupId: UUID? = nil
     ) {
         self.id = UUID()
         self.muscleGroup = muscleGroup
@@ -42,19 +45,10 @@ final class PlannedExercise {
         self.targetRepsMin = targetRepsMin
         self.targetRepsMax = targetRepsMax
         self.order = order
+        self.groupId = groupId
     }
 
     var repsLabel: String {
         isRepsRange ? "\(targetRepsMin)-\(targetRepsMax)" : "\(targetRepsMin)"
-    }
-
-    /// "Machine · 2 séries · 110kg · 8-10 reps" — même format que SessionDetailView.
-    var summary: String {
-        var parts = [resistanceMode.rawValue, "\(targetSets) séries"]
-        if let targetWeight {
-            parts.append("\(Int(targetWeight))kg")
-        }
-        parts.append("\(repsLabel) reps")
-        return parts.joined(separator: " · ")
     }
 }
