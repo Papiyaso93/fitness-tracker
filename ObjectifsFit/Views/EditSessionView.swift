@@ -4,7 +4,7 @@ import SwiftData
 /// Création ou édition d'une séance planifiée (titre, type, objectif, puis contenu selon le type).
 struct EditSessionView: View {
     private let existingSession: CycleSession?
-    private let cycle: Cycle
+    private let cycle: Cycle?
     private let weekNumber: Int
     private let order: Int
 
@@ -37,7 +37,7 @@ struct EditSessionView: View {
     /// Édition d'une séance existante.
     init(session: CycleSession) {
         self.existingSession = session
-        self.cycle = session.cycle!
+        self.cycle = session.cycle
         self.weekNumber = session.weekNumber
         self.order = session.order
         _weekday = State(initialValue: session.weekday)
@@ -160,7 +160,7 @@ struct EditSessionView: View {
                     Section {
                         Button(role: .destructive) {
                             if let existingSession {
-                                context.delete(existingSession)
+                                PlanRemoval.delete(existingSession, context: context)
                             }
                             toast.showDeleted("Séance supprimée", context: context)
                             dismiss()

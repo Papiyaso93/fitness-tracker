@@ -103,7 +103,7 @@ struct CycleDTO: Codable {
     var objectives: [ObjectiveDTO]
 }
 
-struct PlannedExerciseDTO: Codable {
+struct PlannedExerciseDTO: Codable, Equatable {
     var muscleGroup: String
     var exerciseName: String
     var technique: String
