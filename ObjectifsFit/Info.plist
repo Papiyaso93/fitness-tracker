@@ -20,10 +20,14 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Genki lit ton poids, ta masse grasse et ta VO2max depuis Santé pour suivre ta progression sans ressaisie.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Genki peut écrire tes métriques saisies manuellement dans Santé.</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

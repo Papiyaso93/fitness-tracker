@@ -169,6 +169,8 @@ enum SeedData {
             ("Squat bulgare", "Jambes", ["Quadriceps"], ["Grand fessier", "Ischio-jambiers", "Adducteurs"]),
             ("Hip thrust", "Jambes", ["Grand fessier"], ["Ischio-jambiers", "Quadriceps"]),
             ("Fentes", "Jambes", ["Quadriceps"], ["Grand fessier", "Ischio-jambiers", "Adducteurs"]),
+            ("Step-up", "Jambes", ["Quadriceps", "Grand fessier"], ["Ischio-jambiers", "Mollets"]),
+            ("Squat sauté", "Jambes", ["Quadriceps", "Grand fessier"], ["Mollets", "Ischio-jambiers"]),
             ("Leg extension", "Jambes", ["Quadriceps"], []),
             ("Leg curl", "Jambes", ["Ischio-jambiers"], ["Mollet — Gastrocnémien"]),
             ("Presse inclinée", "Jambes", ["Quadriceps"], ["Grand fessier", "Ischio-jambiers"]),

@@ -32,7 +32,10 @@ enum BilanRestoreImporter {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let payload = try decoder.decode(BilanExportPayload.self, from: data)
+        return try restore(payload: payload, context: context)
+    }
 
+    static func restore(payload: BilanExportPayload, context: ModelContext) throws -> RestoreResult {
         var result = RestoreResult()
 
         var programsById = Dictionary(uniqueKeysWithValues: (try? context.fetch(FetchDescriptor<TrainingProgram>()))?.map { ($0.id, $0) } ?? [])
@@ -103,19 +106,7 @@ enum BilanRestoreImporter {
             context.insert(session)
 
             for (index, exerciseDTO) in dto.exercises.enumerated() {
-                let exercise = PlannedExercise(
-                    muscleGroup: exerciseDTO.muscleGroup,
-                    exerciseName: exerciseDTO.exerciseName,
-                    technique: SetTechnique(rawValue: exerciseDTO.technique) ?? .normal,
-                    resistanceMode: ResistanceMode(rawValue: exerciseDTO.resistanceMode) ?? .poidsLibre,
-                    targetSets: exerciseDTO.targetSets,
-                    targetWeight: exerciseDTO.targetWeight,
-                    isRepsRange: exerciseDTO.isRepsRange,
-                    targetRepsMin: exerciseDTO.targetRepsMin,
-                    targetRepsMax: exerciseDTO.targetRepsMax,
-                    order: index,
-                    groupId: exerciseDTO.groupId
-                )
+                let exercise = makeExercise(exerciseDTO, order: index)
                 exercise.session = session
                 context.insert(exercise)
             }
@@ -245,7 +236,23 @@ enum BilanRestoreImporter {
         return result
     }
 
-    private static func makeObjective(_ dto: ObjectiveDTO, category: ObjectiveCategory, order: Int, program: TrainingProgram? = nil, cycle: Cycle? = nil) -> ProgramObjective {
+    static func makeExercise(_ dto: PlannedExerciseDTO, order: Int) -> PlannedExercise {
+        PlannedExercise(
+            muscleGroup: dto.muscleGroup,
+            exerciseName: dto.exerciseName,
+            technique: SetTechnique(rawValue: dto.technique) ?? .normal,
+            resistanceMode: ResistanceMode(rawValue: dto.resistanceMode) ?? .poidsLibre,
+            targetSets: dto.targetSets,
+            targetWeight: dto.targetWeight,
+            isRepsRange: dto.isRepsRange,
+            targetRepsMin: dto.targetRepsMin,
+            targetRepsMax: dto.targetRepsMax,
+            order: order,
+            groupId: dto.groupId
+        )
+    }
+
+    static func makeObjective(_ dto: ObjectiveDTO, category: ObjectiveCategory, order: Int, program: TrainingProgram? = nil, cycle: Cycle? = nil) -> ProgramObjective {
         let objective = ProgramObjective(
             category: category,
             isMeasurable: dto.isMeasurable,

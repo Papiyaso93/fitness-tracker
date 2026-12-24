@@ -107,7 +107,7 @@ struct EditCycleView: View {
 
                 Section {
                     Button(role: .destructive) {
-                        context.delete(cycle)
+                        PlanRemoval.delete(cycle, context: context)
                         toast.showDeleted("Cycle supprimé", context: context)
                         onDelete()
                     } label: {
@@ -123,9 +123,9 @@ struct EditCycleView: View {
                         cycle.endDate = endDate
                         cycle.objectifsPrincipaux = Array(principales)
                         cycle.objectifsSecondaires = Array(secondaires)
-                        // Une semaine retirée en réduisant la durée perd les séances déjà configurées dessus.
-                        for session in cycle.trainingSessions where session.weekNumber > weekCount {
-                            context.delete(session)
+                        // Une semaine retirée en réduisant la durée perd les séances prévues, jamais les saisies.
+                        for session in PlanRemoval.sessions(of: cycle, context: context) where session.weekNumber > weekCount {
+                            PlanRemoval.delete(session, context: context)
                         }
                         toast.show("Cycle modifié")
                         dismiss()

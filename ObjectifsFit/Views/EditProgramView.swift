@@ -126,13 +126,13 @@ struct EditProgramView: View {
                 titleVisibility: .visible
             ) {
                 Button("Supprimer", role: .destructive) {
-                    context.delete(program)
+                    PlanRemoval.delete(program, context: context)
                     toast.show("Programme supprimé")
                     onDelete()
                 }
                 Button("Annuler", role: .cancel) {}
             } message: {
-                Text("Ses cycles seront aussi supprimés. Cette action est irréversible.")
+                Text("Ses cycles seront aussi supprimés. Les séances que tu as saisies restent dans ton historique.")
             }
         }
     }
