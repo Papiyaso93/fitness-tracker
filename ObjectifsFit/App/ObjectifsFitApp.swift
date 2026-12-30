@@ -40,6 +40,7 @@ struct ObjectifsFitApp: App {
         let reminders = (try? container.mainContext.fetch(FetchDescriptor<Reminder>())) ?? []
         NotificationManager.syncPending(with: reminders)
         AppAppearance.apply()
+        NumericFieldAutoSelect.install()
 
         // Permet d'annuler une suppression depuis la pastille « Annuler » (voir `ToastCenter`).
         container.mainContext.undoManager = UndoManager()
