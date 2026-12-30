@@ -122,21 +122,7 @@ struct ProgramImportView: View {
     @ViewBuilder
     private func changeGroup(_ title: String, _ items: [String], color: Color = AppTheme.textPrimary) -> some View {
         if !items.isEmpty {
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                        Text(item).font(.app(size: 12)).foregroundStyle(AppTheme.textSecondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
-            } label: {
-                HStack {
-                    Text(title).font(.app(size: 14)).foregroundStyle(color)
-                    Spacer()
-                    Text("\(items.count)").font(.app(size: 14, weight: .semibold)).foregroundStyle(color)
-                }
-            }
+            ChangeGroupView(title: title, items: items, color: color)
         }
     }
 
@@ -178,6 +164,35 @@ struct ProgramImportView: View {
         } catch {
             context.rollback()
             errorMessage = "La mise à jour a échoué."
+        }
+    }
+}
+
+/// Groupe repliable de l'aperçu d'import — même en-tête que les autres listes dépliables de l'app.
+private struct ChangeGroupView: View {
+    let title: String
+    let items: [String]
+    let color: Color
+    @State private var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                withAnimation { isExpanded.toggle() }
+            } label: {
+                CollapsibleHeaderLabel(isExpanded: isExpanded) {
+                    Text(title).font(.app(size: 14)).foregroundStyle(color)
+                    Spacer()
+                    Text("\(items.count)").font(.app(size: 14, weight: .semibold)).foregroundStyle(color)
+                }
+                .padding(.vertical, 4)
+            }
+            .buttonStyle(.plain)
+            if isExpanded {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    Text(item).font(.app(size: 12)).foregroundStyle(AppTheme.textSecondary)
+                }
+            }
         }
     }
 }

@@ -227,11 +227,8 @@ struct LogCycleSessionView: View {
         Button {
             withAnimation { isPlanExpanded.toggle() }
         } label: {
-            HStack {
+            CollapsibleHeaderLabel(isExpanded: isPlanExpanded) {
                 SectionLabel(text: text)
-                Image(systemName: isPlanExpanded ? "chevron.up" : "chevron.down")
-                    .font(.app(size: 11))
-                    .foregroundStyle(AppTheme.textSecondary)
             }
         }
         .buttonStyle(.plain)

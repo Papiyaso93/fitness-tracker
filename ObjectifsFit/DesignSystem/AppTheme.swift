@@ -571,3 +571,22 @@ enum AppAppearance {
         UITabBar.appearance().unselectedItemTintColor = UIColor(AppTheme.textSecondary)
     }
 }
+
+/// Libellé d'en-tête de liste dépliable : texte à gauche, chevron à droite (bas = fermé, haut =
+/// ouvert), toute la largeur de la ligne est touchable. À mettre dans le `label` d'un `Button`.
+struct CollapsibleHeaderLabel<Content: View>: View {
+    let isExpanded: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        HStack {
+            content()
+            Spacer(minLength: 8)
+            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                .font(.app(size: 11, weight: .semibold))
+                .foregroundStyle(AppTheme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+}
