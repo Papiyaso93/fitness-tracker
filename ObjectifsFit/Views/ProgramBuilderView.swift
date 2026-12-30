@@ -113,13 +113,7 @@ struct ProgramBuilderView: View {
 
     private func programRow(_ program: TrainingProgram) -> some View {
         AppCard {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(AppTheme.accent.opacity(0.12)).frame(width: 40, height: 40)
-                    Image(systemName: "target")
-                        .font(.app(size: 18))
-                        .foregroundStyle(AppTheme.accent)
-                }
+            HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     if let dateRangeLabel = dateRangeLabel(program) {
                         HStack(spacing: 4) {
@@ -133,13 +127,12 @@ struct ProgramBuilderView: View {
                     Text(program.title)
                         .font(.app(size: 16, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                    if !program.principalObjectives.isEmpty {
-                        objectiveBadges(program.principalObjectives)
-                    }
+                    objectiveLines(for: program)
                 }
                 Spacer(minLength: 0)
                 VStack(spacing: 8) {
                     statusTag(program.status)
+                        .padding(.top, -2)
                     Image(systemName: "chevron.right")
                         .font(.app(size: 12))
                         .foregroundStyle(AppTheme.textSecondary)
@@ -148,30 +141,33 @@ struct ProgramBuilderView: View {
         }
     }
 
-    /// Noms des objectifs principaux en badges, sans les valeurs (le détail est dans la fiche
-    /// programme) — 2 max pour garder la carte compacte même avec plusieurs objectifs, le reste
-    /// résumé par un badge "+N".
-    private func objectiveBadges(_ objectives: [ProgramObjective]) -> some View {
-        let shown = objectives.prefix(2)
-        let remaining = objectives.count - shown.count
-        return HStack(spacing: 6) {
-            ForEach(Array(shown)) { objective in
-                Text(objective.name)
-                    .font(.app(size: 11, weight: .medium))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(AppTheme.accent.opacity(0.1))
-                    .foregroundStyle(AppTheme.coralText)
-                    .clipShape(Capsule())
-            }
-            if remaining > 0 {
-                Text("+\(remaining)")
-                    .font(.app(size: 11, weight: .medium))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(AppTheme.accent.opacity(0.1))
-                    .foregroundStyle(AppTheme.coralText)
-                    .clipShape(Capsule())
+    /// Objectifs principaux en lignes (nom à gauche, valeur chiffrée à droite). Les indicateurs ne
+    /// sont pas listés ici (ce ne sont pas des objectifs). Un nom trop long se coupe avec « … »
+    /// au lieu de déformer la carte.
+    @ViewBuilder
+    private func objectiveLines(for program: TrainingProgram) -> some View {
+        let objectives = program.principalObjectives
+        if !objectives.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(objectives.enumerated()), id: \.element.id) { index, objective in
+                    if index > 0 { Divider().overlay(AppTheme.border) }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(objective.name)
+                            .font(.app(size: 13))
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        if let value = objective.compactValue {
+                            Text(value)
+                                .font(.app(size: 13, weight: .semibold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                    .padding(.vertical, 5)
+                }
             }
         }
     }
@@ -190,19 +186,20 @@ struct ProgramBuilderView: View {
     }
 
     private func statusTag(_ status: ProgramStatus) -> some View {
-        let color: Color = {
+        // À venir bleu, En cours vert, Terminé gris : plus d'orange, réservé aux actions.
+        let (text, fill): (Color, Color) = {
             switch status {
-            case .aVenir: return AppTheme.textSecondary
-            case .enCours: return AppTheme.accent
-            case .termine: return AppTheme.secondary
+            case .aVenir: return (Color(light: "3A5F95", dark: "9DBBE8"), Color(light: "E3ECF8", dark: "22314A"))
+            case .enCours: return (Color(light: "2F6B3B", dark: "9BD3A6"), Color(light: "E3F1E4", dark: "223A27"))
+            case .termine: return (Color(light: "6B6259", dark: "B5ADA3"), Color(light: "EDEAE5", dark: "33302C"))
             }
         }()
         return Text(status.rawValue)
             .font(.app(size: 11, weight: .medium))
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 9)
             .padding(.vertical, 3)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
+            .background(fill)
+            .foregroundStyle(text)
             .clipShape(Capsule())
     }
 }

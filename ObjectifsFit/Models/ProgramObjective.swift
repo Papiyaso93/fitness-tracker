@@ -108,6 +108,23 @@ final class ProgramObjective {
         isMeasurable ? metricName : (freeText ?? "")
     }
 
+    /// Valeur compacte pour une ligne de liste : "20 → 15 %", "51 → 54", "maintien 102 cm". Nil pour
+    /// un objectif en texte libre ou sans cible. Pas d'unité pour la VO2max (le nom la porte déjà).
+    var compactValue: String? {
+        guard isMeasurable, let mode, let targetValue else { return nil }
+        let unit: String = {
+            if metricType == .vo2max { return "" }
+            return metricUnit.isEmpty ? "" : " \(metricUnit)"
+        }()
+        switch mode {
+        case .progression:
+            let start = startValue.map { $0.formatted() } ?? "?"
+            return "\(start) → \(targetValue.formatted())\(unit)"
+        case .maintien:
+            return "maintien \(targetValue.formatted())\(unit)"
+        }
+    }
+
     /// Résumé lisible : "Masse grasse : Passer de 20% à 15%", "Pecs : maintenir 102cm", ou le texte libre.
     var summary: String {
         guard isMeasurable, let mode, let targetValue else {
