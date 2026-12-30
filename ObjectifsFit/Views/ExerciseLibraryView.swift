@@ -28,11 +28,8 @@ struct ExerciseLibraryView: View {
                             expandedGroups.insert(entry.group)
                         }
                     } label: {
-                        HStack(spacing: 6) {
+                        CollapsibleHeaderLabel(isExpanded: isExpanded) {
                             SectionLabel(text: "\(entry.group) (\(entry.exercises.count))")
-                            Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                                .font(.app(size: 11, weight: .semibold))
-                                .foregroundStyle(AppTheme.textSecondary)
                         }
                     }
                     .buttonStyle(.plain)

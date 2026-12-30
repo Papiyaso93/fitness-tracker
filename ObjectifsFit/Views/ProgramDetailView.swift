@@ -170,13 +170,11 @@ struct ProgramDetailView: View {
                     Button {
                         expanded.wrappedValue.toggle()
                     } label: {
-                        HStack(spacing: 4) {
+                        CollapsibleHeaderLabel(isExpanded: expanded.wrappedValue) {
                             Text(expanded.wrappedValue ? "Voir moins" : "Voir plus")
-                            Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down")
-                                .font(.app(size: 11, weight: .semibold))
+                                .font(.app(size: 13, weight: .medium))
+                                .foregroundStyle(AppTheme.accent)
                         }
-                        .font(.app(size: 13, weight: .medium))
-                        .foregroundStyle(AppTheme.accent)
                     }
                     .padding(.top, 2)
                 }
