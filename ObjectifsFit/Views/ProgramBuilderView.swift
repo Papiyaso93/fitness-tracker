@@ -186,20 +186,6 @@ struct ProgramBuilderView: View {
     }
 
     private func statusTag(_ status: ProgramStatus) -> some View {
-        // À venir bleu, En cours vert, Terminé gris : plus d'orange, réservé aux actions.
-        let (text, fill): (Color, Color) = {
-            switch status {
-            case .aVenir: return (Color(light: "3A5F95", dark: "9DBBE8"), Color(light: "E3ECF8", dark: "22314A"))
-            case .enCours: return (Color(light: "2F6B3B", dark: "9BD3A6"), Color(light: "E3F1E4", dark: "223A27"))
-            case .termine: return (Color(light: "6B6259", dark: "B5ADA3"), Color(light: "EDEAE5", dark: "33302C"))
-            }
-        }()
-        return Text(status.rawValue)
-            .font(.app(size: 11, weight: .medium))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .background(fill)
-            .foregroundStyle(text)
-            .clipShape(Capsule())
+        ProgramStatusTag(status: status)
     }
 }
