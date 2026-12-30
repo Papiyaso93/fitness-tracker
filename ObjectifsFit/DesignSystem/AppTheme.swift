@@ -71,19 +71,11 @@ struct AppMenuField<Value: Hashable>: View {
         return options.first { $0.value == selection }?.label
     }
 
+    @State private var isPresenting = false
+
     var body: some View {
-        Menu {
-            ForEach(options, id: \.value) { option in
-                Button {
-                    selection = option.value
-                } label: {
-                    if selection == option.value {
-                        Label(option.label, systemImage: "checkmark")
-                    } else {
-                        Text(option.label)
-                    }
-                }
-            }
+        Button {
+            isPresenting = true
         } label: {
             HStack {
                 if showsLabel {
@@ -110,6 +102,65 @@ struct AppMenuField<Value: Hashable>: View {
         }
         .disabled(disabled)
         .buttonStyle(.plain)
+        .sheet(isPresented: $isPresenting) {
+            OptionsSheet(title: label, options: options, selection: selection) { value in
+                selection = value
+                isPresenting = false
+            }
+        }
+    }
+}
+
+/// Feuille qui monte du bas avec toutes les options visibles — remplace le menu déroulant de
+/// `AppMenuField` (options cachées, plusieurs touches, hors de portée du pouce). Un tap choisit
+/// et ferme. Hauteur unique ajustée au nombre d'options (plafonnée, la liste défile au-delà) : pas de
+/// grand format extensible qui laisserait un grand vide sous les options.
+private struct OptionsSheet<Value: Hashable>: View {
+    let title: String
+    let options: [(value: Value, label: String)]
+    let selection: Value?
+    let onSelect: (Value) -> Void
+
+    private var detents: Set<PresentationDetent> {
+        return [.height(min(CGFloat(options.count) * 52 + 72, 620))]
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(.app(size: 15, weight: .semibold))
+                .foregroundStyle(AppTheme.textPrimary)
+                .padding(.top, 20)
+                .padding(.bottom, 8)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                        if index > 0 { Divider().overlay(AppTheme.border) }
+                        Button {
+                            onSelect(option.value)
+                        } label: {
+                            HStack {
+                                Text(option.label)
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Spacer()
+                                if selection == option.value {
+                                    Image(systemName: "checkmark")
+                                        .font(.app(size: 14, weight: .semibold))
+                                        .foregroundStyle(AppTheme.accent)
+                                }
+                            }
+                            .frame(minHeight: 52)
+                            .padding(.horizontal, 20)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .background(AppTheme.background)
+        .presentationDetents(detents)
+        .presentationDragIndicator(.visible)
     }
 }
 
