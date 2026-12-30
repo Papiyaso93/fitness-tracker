@@ -26,31 +26,36 @@ struct ProgramDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
-                AppCard {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if program.startDate != nil || program.endDate != nil {
-                            HStack(spacing: 6) {
-                                Image(systemName: "calendar")
-                                    .font(.app(size: 12))
-                                Text(dateRangeLabel)
-                                    .font(.app(size: 12))
-                            }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(program.title)
+                            .font(.app(size: 28, weight: .bold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer(minLength: 8)
+                        statusTag
+                            .padding(.top, 8)
+                    }
+                    if program.startDate != nil || program.endDate != nil {
+                        HStack(spacing: 6) {
+                            Image(systemName: "calendar")
+                                .font(.app(size: 12))
+                            Text(dateRangeLabel)
+                                .font(.app(size: 13))
+                        }
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(AppTheme.textPrimary.opacity(0.07))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    if let description = program.programDescription, !description.isEmpty {
+                        Text(description)
+                            .font(.app(size: 14))
                             .foregroundStyle(AppTheme.textSecondary)
-                        }
-                        HStack {
-                            Text(program.title)
-                                .font(AppTheme.Font.cardTitle)
-                                .foregroundStyle(AppTheme.textPrimary)
-                            Spacer()
-                            statusTag
-                        }
-                        if let description = program.programDescription, !description.isEmpty {
-                            Text(description)
-                                .font(.app(size: 14))
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
+                            .padding(.top, 2)
                     }
                 }
+                .padding(.horizontal, 2)
 
                 ProgramBilanCardView(program: program)
 
@@ -124,20 +129,7 @@ struct ProgramDetailView: View {
     }
 
     private func statusTag(_ status: ProgramStatus) -> some View {
-        let color: Color = {
-            switch status {
-            case .aVenir: return AppTheme.textSecondary
-            case .enCours: return AppTheme.accent
-            case .termine: return AppTheme.secondary
-            }
-        }()
-        return Text(status.rawValue)
-            .font(.app(size: 11, weight: .medium))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
+        ProgramStatusTag(status: status)
     }
 
     private var dateRangeLabel: String {
