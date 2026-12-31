@@ -59,19 +59,9 @@ struct ProgramDetailView: View {
 
                 ProgramBilanCardView(program: program)
 
-                objectivesSection(
-                    title: "Objectifs principaux",
-                    objectives: program.principalObjectives,
-                    expanded: $principalExpanded,
-                    emptyText: "Aucun objectif principal défini."
-                )
+                principalSection
 
-                objectivesSection(
-                    title: "Indicateurs à suivre",
-                    objectives: program.secondaryObjectives,
-                    expanded: $indicatorsExpanded,
-                    emptyText: "Aucun indicateur défini."
-                )
+                indicatorsSection
 
                 SectionGroup {
                     HStack {
@@ -141,59 +131,74 @@ struct ProgramDetailView: View {
         }
     }
 
-    @ViewBuilder
-    private func objectivesSection(title: String, objectives: [ProgramObjective], expanded: Binding<Bool>, emptyText: String) -> some View {
-        SectionGroup {
-            SectionLabel(text: objectives.isEmpty ? title : "\(title) (\(objectives.count))")
+    private func sectionTitle(_ title: String, icon: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon)
+                .font(.app(size: 15, weight: .semibold))
+            Text(title)
+                .font(.app(size: 18, weight: .bold))
+        }
+        .foregroundStyle(AppTheme.textPrimary)
+        .padding(.horizontal, 4)
+    }
+
+    private var principalSection: some View {
+        let objectives = program.principalObjectives
+        let visible = principalExpanded ? objectives : Array(objectives.prefix(collapsedObjectiveCount))
+        return SectionGroup {
+            sectionTitle("Objectifs", icon: "target")
             if objectives.isEmpty {
                 AppCard {
-                    Text(emptyText)
+                    Text("Aucun objectif principal défini.")
                         .font(.app(size: 14))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
             } else {
-                let visible = expanded.wrappedValue ? objectives : Array(objectives.prefix(collapsedObjectiveCount))
                 VStack(spacing: 10) {
                     ForEach(visible) { objective in
-                        AppCard { objectiveRow(objective) }
+                        ObjectiveCardView(objective: objective)
                     }
                 }
-                if objectives.count > collapsedObjectiveCount {
-                    Button {
-                        expanded.wrappedValue.toggle()
-                    } label: {
-                        CollapsibleHeaderLabel(isExpanded: expanded.wrappedValue) {
-                            Text(expanded.wrappedValue ? "Voir moins" : "Voir plus")
-                                .font(.app(size: 13, weight: .medium))
-                                .foregroundStyle(AppTheme.accent)
-                        }
-                    }
-                    .padding(.top, 2)
-                }
+                showMoreButton(count: objectives.count, expanded: $principalExpanded)
             }
         }
     }
 
-    private func objectiveRow(_ objective: ProgramObjective) -> some View {
-        HStack {
-            objectiveSummaryText(objective)
-            Spacer(minLength: 0)
-        }
-    }
-
-    /// Découpe "Nom : valeur" pour mettre le nom en gras et la valeur en dessous — même traitement
-    /// neutre (pas de couleur d'accent sur la valeur) que la carte de brouillon en création.
-    private func objectiveSummaryText(_ objective: ProgramObjective) -> some View {
-        let parts = objective.summary.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-        return VStack(alignment: .leading, spacing: 2) {
-            if parts.count == 2 {
-                Text(parts[0]).font(.app(size: 15, weight: .semibold)).foregroundStyle(AppTheme.textPrimary)
-                Text(parts[1]).font(.app(size: 13)).foregroundStyle(AppTheme.textSecondary)
+    private var indicatorsSection: some View {
+        let objectives = program.secondaryObjectives
+        let visible = indicatorsExpanded ? objectives : Array(objectives.prefix(collapsedObjectiveCount * 2))
+        return SectionGroup {
+            sectionTitle("Indicateurs", icon: "chart.line.uptrend.xyaxis")
+            if objectives.isEmpty {
+                AppCard {
+                    Text("Aucun indicateur défini.")
+                        .font(.app(size: 14))
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
             } else {
-                Text(objective.summary)
-                    .font(.app(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(visible) { objective in
+                        IndicatorTileView(objective: objective)
+                    }
+                }
+                showMoreButton(count: objectives.count, limit: collapsedObjectiveCount * 2, expanded: $indicatorsExpanded)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func showMoreButton(count: Int, limit: Int? = nil, expanded: Binding<Bool>) -> some View {
+        if count > (limit ?? collapsedObjectiveCount) {
+            Button {
+                expanded.wrappedValue.toggle()
+            } label: {
+                CollapsibleHeaderLabel(isExpanded: expanded.wrappedValue) {
+                    Text(expanded.wrappedValue ? "Voir moins" : "Voir plus")
+                        .font(.app(size: 13, weight: .medium))
+                        .foregroundStyle(AppTheme.accent)
+                }
+            }
+            .padding(.top, 2)
         }
     }
 
