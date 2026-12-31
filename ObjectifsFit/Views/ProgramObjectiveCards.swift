@@ -223,73 +223,52 @@ struct ObjectiveCardView: View {
     }
 }
 
-/// Tuile d'un indicateur : dernière valeur et évolution depuis la mesure précédente, sans cible.
-struct IndicatorTileView: View {
+/// Tag d'un indicateur : juste un rappel de ce qui vaut la peine d'être suivi. Cliquable quand une
+/// mesure est associée, pour en ajouter une ; un libellé libre n'a rien à mesurer.
+struct IndicatorTagView: View {
     let objective: ProgramObjective
 
     @Query(sort: \BodyMeasurementEntry.date, order: .reverse) private var allEntries: [BodyMeasurementEntry]
     @State private var showingSheet = false
 
-    private var entries: [BodyMeasurementEntry] {
-        guard let type = objective.trackedMetric else { return [] }
-        return allEntries.filter { $0.type == type }
-    }
-
     var body: some View {
         if let type = objective.trackedMetric {
-            Button { showingSheet = true } label: { tile }
+            Button { showingSheet = true } label: { tag(type: type) }
                 .buttonStyle(.plain)
                 .sheet(isPresented: $showingSheet) {
                     ObjectiveMeasureSheet(title: objective.name, type: type, targetText: nil)
                 }
         } else {
-            tile
+            tag(type: nil)
         }
     }
 
-    private var tile: some View {
-        VStack(alignment: .leading, spacing: 3) {
+    private func tag(type: ObjectiveMetricType?) -> some View {
+        HStack(spacing: 6) {
             Text(objective.name)
-                .font(.app(size: 12))
-                .foregroundStyle(AppTheme.textSecondary)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-            if objective.trackedMetric != nil {
-                if let latest = entries.first {
-                    Text(latest.value.formatted() + (objective.unitLabel.isEmpty ? "" : " \(objective.unitLabel)"))
-                        .font(.app(size: 17, weight: .semibold))
+                .foregroundStyle(type == nil ? AppTheme.textSecondary : AppTheme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            if let type {
+                if let latest = allEntries.first(where: { $0.type == type }) {
+                    Text(latest.value.formatted() + (type.unit.isEmpty ? "" : " \(type.unit)"))
+                        .fontWeight(.semibold)
                         .foregroundStyle(AppTheme.textPrimary)
-                    if entries.count > 1 {
-                        let delta = latest.value - entries[1].value
-                        Text(deltaText(delta))
-                            .font(.app(size: 11))
-                            .foregroundStyle(AppTheme.textSecondary)
-                    } else {
-                        Text("1 seule mesure")
-                            .font(.app(size: 11))
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
+                        .lineLimit(1)
+                        .fixedSize()
                 } else {
                     Text("—")
-                        .font(.app(size: 17, weight: .semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                    Text("Aucune mesure")
-                        .font(.app(size: 11))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
             }
         }
+        .font(.app(size: 13))
+        .frame(maxWidth: 300, alignment: .leading)
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
+        .padding(.vertical, 7)
         .background(AppTheme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppTheme.border, lineWidth: 0.5))
-    }
-
-    private func deltaText(_ delta: Double) -> String {
-        if delta == 0 { return "stable" }
-        return (delta > 0 ? "↑ " : "↓ ") + abs(delta).formatted()
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(AppTheme.border, lineWidth: 1))
     }
 }
 

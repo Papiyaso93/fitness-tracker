@@ -12,6 +12,8 @@ struct ObjectiveDraft: Identifiable {
     var mode: ObjectiveMode = .progression
     var startValue: String = ""
     var targetValue: String = ""
+    /// Indicateur : une mesure à surveiller, sans mode, départ ni cible.
+    var isTrackingOnly = false
 
     private var metricName: String {
         metricType == .autre ? customMetricName : metricType.rawValue
@@ -22,8 +24,8 @@ struct ObjectiveDraft: Identifiable {
     }
 
     var summary: String {
-        if !isMeasurable {
-            return freeText
+        if !isMeasurable || isTrackingOnly {
+            return isMeasurable ? metricName : freeText
         }
         switch mode {
         case .progression:
@@ -43,7 +45,7 @@ struct ObjectiveDraft: Identifiable {
     }
 
     var progressionText: String? {
-        guard isMeasurable else { return nil }
+        guard isMeasurable, !isTrackingOnly else { return nil }
         switch mode {
         case .progression:
             let start = startValue.isEmpty ? "?" : "\(startValue)\(metricUnit)"
@@ -191,5 +193,95 @@ struct AddObjectiveDraftView: View {
     private var unitSuffix: String {
         let unit = metricType == .autre ? customUnit : metricType.unit
         return unit.isEmpty ? "" : " (\(unit))"
+    }
+}
+
+/// Formulaire d'ajout d'indicateurs : on coche les mesures à surveiller (plusieurs d'un coup) et
+/// on peut ajouter un libellé libre. Pas de départ ni de cible : ce ne sont pas des objectifs.
+struct AddIndicatorsView: View {
+    /// Mesures déjà présentes comme indicateurs, à ne pas proposer une seconde fois.
+    var alreadyUsed: Set<ObjectiveMetricType> = []
+    let onSave: ([ObjectiveDraft]) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection: Set<ObjectiveMetricType> = []
+    @State private var freeText = ""
+
+    private var choices: [ObjectiveMetricType] {
+        ObjectiveMetricType.allCases.filter { $0 != .autre && !alreadyUsed.contains($0) }
+    }
+
+    private var trimmedFreeText: String {
+        freeText.trimmingCharacters(in: .whitespaces)
+    }
+
+    private var count: Int {
+        selection.count + (trimmedFreeText.isEmpty ? 0 : 1)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    FlowLayout(spacing: 8) {
+                        ForEach(choices) { metric in
+                            let selected = selection.contains(metric)
+                            Button {
+                                if selected { selection.remove(metric) } else { selection.insert(metric) }
+                            } label: {
+                                Text(metric.rawValue)
+                                    .font(.app(size: 13))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .foregroundStyle(selected ? Color.white : AppTheme.textPrimary)
+                                    .background(selected ? AppTheme.textPrimary : AppTheme.surface)
+                                    .clipShape(Capsule())
+                                    .overlay(Capsule().stroke(AppTheme.border, lineWidth: selected ? 0 : 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                } header: { formSectionHeader("Mesures à suivre") }
+
+                Section {
+                    TextField("Ex : force, sommeil, énergie…", text: $freeText)
+                } header: {
+                    formSectionHeader("Autre (libellé libre)")
+                } footer: {
+                    Text("Un libellé libre sert de rappel : il n'a pas de mesure associée.")
+                }
+            }
+            .navigationTitle("Indicateurs")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(count > 1 ? "Ajouter (\(count))" : "Ajouter") { save() }
+                        .disabled(count == 0)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        var drafts: [ObjectiveDraft] = ObjectiveMetricType.allCases
+            .filter { selection.contains($0) }
+            .map { metric in
+                var draft = ObjectiveDraft(isMeasurable: true)
+                draft.metricType = metric
+                draft.isTrackingOnly = true
+                return draft
+            }
+        if !trimmedFreeText.isEmpty {
+            var draft = ObjectiveDraft(isMeasurable: false)
+            draft.freeText = trimmedFreeText
+            draft.isTrackingOnly = true
+            drafts.append(draft)
+        }
+        onSave(drafts)
+        dismiss()
     }
 }

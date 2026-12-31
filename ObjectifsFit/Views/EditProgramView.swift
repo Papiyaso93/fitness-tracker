@@ -57,14 +57,14 @@ struct EditProgramView: View {
                 }
 
                 Section {
-                    objectiveList(program.secondaryObjectives)
+                    objectiveList(program.secondaryObjectives, namesOnly: true)
                     if program.secondaryObjectives.isEmpty {
                         addObjectiveRow(label: "Ajouter un indicateur") { addingCategory = .indicateur }
                     }
                 } header: {
                     sectionHeaderWithAdd("Indicateurs à suivre", isEmpty: program.secondaryObjectives.isEmpty) { addingCategory = .indicateur }
                 } footer: {
-                    Text("Des repères en complément des objectifs principaux.")
+                    Text("Des mesures à surveiller en complément, sans cible.")
                 }
 
                 Section {
@@ -103,21 +103,37 @@ struct EditProgramView: View {
                 }
             }
             .sheet(item: $addingCategory) { category in
-                AddObjectiveDraftView { draft in
-                    let objective = ProgramObjective(
-                        category: category,
-                        isMeasurable: draft.isMeasurable,
-                        freeText: draft.isMeasurable ? nil : draft.freeText,
-                        metricType: draft.isMeasurable ? draft.metricType : nil,
-                        customMetricName: draft.customMetricName,
-                        customUnit: draft.customUnit,
-                        mode: draft.isMeasurable ? draft.mode : nil,
-                        startValue: draft.isMeasurable && draft.mode == .progression ? Double(draft.startValue) : nil,
-                        targetValue: draft.isMeasurable ? Double(draft.targetValue) : nil,
-                        order: category == .principal ? program.principalObjectives.count : program.secondaryObjectives.count
-                    )
-                    objective.program = program
-                    context.insert(objective)
+                if category == .principal {
+                    AddObjectiveDraftView { draft in
+                        let objective = ProgramObjective(
+                            category: category,
+                            isMeasurable: draft.isMeasurable,
+                            freeText: draft.isMeasurable ? nil : draft.freeText,
+                            metricType: draft.isMeasurable ? draft.metricType : nil,
+                            customMetricName: draft.customMetricName,
+                            customUnit: draft.customUnit,
+                            mode: draft.isMeasurable ? draft.mode : nil,
+                            startValue: draft.isMeasurable && draft.mode == .progression ? Double(draft.startValue) : nil,
+                            targetValue: draft.isMeasurable ? Double(draft.targetValue) : nil,
+                            order: program.principalObjectives.count
+                        )
+                        objective.program = program
+                        context.insert(objective)
+                    }
+                } else {
+                    AddIndicatorsView(alreadyUsed: Set(program.secondaryObjectives.compactMap(\.metricType))) { drafts in
+                        for draft in drafts {
+                            let objective = ProgramObjective(
+                                category: .indicateur,
+                                isMeasurable: draft.isMeasurable,
+                                freeText: draft.isMeasurable ? nil : draft.freeText,
+                                metricType: draft.isMeasurable ? draft.metricType : nil,
+                                order: program.secondaryObjectives.count
+                            )
+                            objective.program = program
+                            context.insert(objective)
+                        }
+                    }
                 }
             }
             .confirmationDialog(
@@ -166,11 +182,19 @@ struct EditProgramView: View {
         .padding(.bottom, 6)
     }
 
-    private func objectiveList(_ objectives: [ProgramObjective]) -> some View {
+    private func objectiveList(_ objectives: [ProgramObjective], namesOnly: Bool = false) -> some View {
         ForEach(objectives) { objective in
             HStack {
-                objectiveSummaryText(objective)
-                    .padding(.vertical, 4)
+                Group {
+                    if namesOnly {
+                        Text(objective.name)
+                            .font(.app(size: 15, weight: .semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    } else {
+                        objectiveSummaryText(objective)
+                    }
+                }
+                .padding(.vertical, 4)
                 Spacer()
                 Button {
                     context.delete(objective)
