@@ -258,6 +258,10 @@ enum AppTheme {
     static let background = Color(light: "FAFAF8", dark: "000000")
     static let surface = Color(light: "FFFFFF", dark: "1C1B1A")
     static let border = Color(light: "E7E4DC", dark: "302E2C")
+    /// Barre de progression d'un objectif (et « Atteint ») : vert, distinct des actions orange.
+    static let progressFill = Color(light: "3F7A4D", dark: "6DBE85")
+    /// Objectif non atteint sur un programme terminé : rouge doux, distinct de l'orange des actions.
+    static let negativeFill = Color(light: "D0584A", dark: "E88A7E")
     static let accent = Color(hex: "E8703A")
     static let secondary = Color(light: "2B6E63", dark: "5FB8A8")
     /// Vert plein sous un contenu blanc : reste foncé dans les deux modes.

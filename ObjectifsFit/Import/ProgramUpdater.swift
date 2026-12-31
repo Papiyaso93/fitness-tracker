@@ -116,9 +116,10 @@ enum ProgramUpdater {
             program.startDate = dto.startDate
             program.endDate = dto.endDate
             if objectivesChanged {
+                let answers = answers(of: program.objectives)
                 program.objectives.forEach { context.delete($0) }
-                insert(dto.principalObjectives, category: .principal, context: context) { $0.program = program }
-                insert(dto.secondaryObjectives, category: .indicateur, context: context) { $0.program = program }
+                insert(dto.principalObjectives, category: .principal, context: context, answers: answers) { $0.program = program }
+                insert(dto.secondaryObjectives, category: .indicateur, context: context, answers: answers) { $0.program = program }
             }
         }
 
@@ -164,8 +165,9 @@ enum ProgramUpdater {
             cycle.startDate = startDate
             cycle.endDate = endDate
             if objectivesChanged {
+                let answers = answers(of: cycle.objectives)
                 cycle.objectives.forEach { context.delete($0) }
-                insert(dto.objectives, category: .principal, context: context) { $0.cycle = cycle }
+                insert(dto.objectives, category: .principal, context: context, answers: answers) { $0.cycle = cycle }
             }
         }
 
@@ -212,9 +214,23 @@ enum ProgramUpdater {
         }
     }
 
-    private static func insert(_ dtos: [ObjectiveDTO], category: ObjectiveCategory, context: ModelContext, attach: (ProgramObjective) -> Void) {
+    /// Réponses « Atteint / Pas atteint » déjà saisies, retrouvées par définition d'objectif : un
+    /// objectif recréé à l'identique par la mise à jour ne doit pas perdre ce qui a été répondu.
+    private static func answers(of objectives: [ProgramObjective]) -> [String: (ObjectiveOutcome, Date)] {
+        var result: [String: (ObjectiveOutcome, Date)] = [:]
+        for objective in objectives {
+            guard let outcome = objective.outcome else { continue }
+            result[keys([objective])[0]] = (outcome, objective.outcomeDate ?? .now)
+        }
+        return result
+    }
+
+    private static func insert(_ dtos: [ObjectiveDTO], category: ObjectiveCategory, context: ModelContext, answers: [String: (ObjectiveOutcome, Date)], attach: (ProgramObjective) -> Void) {
         for (index, dto) in dtos.enumerated() {
             let objective = BilanRestoreImporter.makeObjective(dto, category: category, order: index)
+            if objective.outcome == nil, let kept = answers[keys([dto])[0]] {
+                objective.setOutcome(kept.0, on: kept.1)
+            }
             context.insert(objective)
             attach(objective)
         }

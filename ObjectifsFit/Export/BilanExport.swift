@@ -75,6 +75,8 @@ struct ObjectiveDTO: Codable {
     var startValue: Double?
     var targetValue: Double?
     var summary: String
+    var outcome: String?
+    var outcomeDate: Date?
 }
 
 struct ProgramDTO: Codable {
@@ -246,7 +248,9 @@ enum BilanExportBuilder {
             mode: objective.mode?.rawValue,
             startValue: objective.startValue,
             targetValue: objective.targetValue,
-            summary: objective.summary
+            summary: objective.summary,
+            outcome: objective.outcome?.rawValue,
+            outcomeDate: objective.outcomeDate
         )
     }
 

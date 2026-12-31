@@ -46,6 +46,12 @@ enum ObjectiveCategory: String, Codable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Réponse à un objectif oui / non (texte libre). Absente tant qu'on n'a pas répondu.
+enum ObjectiveOutcome: String, Codable {
+    case atteint = "Atteint"
+    case nonAtteint = "Pas atteint"
+}
+
 /// Un objectif chiffré ou texte libre — soit un objectif/indicateur de programme (avec
 /// principal/indicateur distincts), soit un jalon de cycle (liste plate, `category` non utilisée).
 @Model
@@ -61,6 +67,8 @@ final class ProgramObjective {
     var startValue: Double?
     var targetValue: Double?
     var order: Int
+    private var outcomeRaw: String?
+    var outcomeDate: Date?
 
     var program: TrainingProgram?
     var cycle: Cycle?
@@ -68,6 +76,40 @@ final class ProgramObjective {
     var metricType: ObjectiveMetricType? {
         get { metricTypeRaw.flatMap(ObjectiveMetricType.init(rawValue:)) }
         set { metricTypeRaw = newValue?.rawValue }
+    }
+
+    var outcome: ObjectiveOutcome? {
+        outcomeRaw.flatMap(ObjectiveOutcome.init(rawValue:))
+    }
+
+    /// Enregistre la réponse (ou l'efface avec nil) en gardant la date du jour où on a répondu.
+    func setOutcome(_ newValue: ObjectiveOutcome?, on date: Date = .now) {
+        outcomeRaw = newValue?.rawValue
+        outcomeDate = newValue == nil ? nil : date
+    }
+
+    /// Mesure de l'historique (`BodyMeasurementEntry`) qui alimente cet objectif, s'il y en a une :
+    /// ni les pas (saisis au point hebdomadaire) ni les mesures « Autre » n'y sont enregistrés.
+    var trackedMetric: ObjectiveMetricType? {
+        guard isMeasurable, let metricType, metricType != .autre, metricType != .nombreDePas else { return nil }
+        return metricType
+    }
+
+    var unitLabel: String { metricUnit }
+
+    /// Objectif atteint ? Oui / non : réponse « Atteint ». Chiffré : la dernière mesure retenue a
+    /// rejoint ou dépassé la cible dans le sens du départ vers la cible (maintien : exactement la
+    /// cible). Sans mesure possible (pas, « Autre ») ou sans mesure, jamais atteint.
+    func isAchieved(latestValue: Double?) -> Bool {
+        guard isMeasurable else { return outcome == .atteint }
+        guard trackedMetric != nil, let latestValue, let targetValue, let mode else { return false }
+        switch mode {
+        case .maintien:
+            return latestValue == targetValue
+        case .progression:
+            guard let startValue, startValue != targetValue else { return false }
+            return targetValue > startValue ? latestValue >= targetValue : latestValue <= targetValue
+        }
     }
 
     private var metricName: String {

@@ -112,64 +112,43 @@ struct ProgramBuilderView: View {
     }
 
     private func programRow(_ program: TrainingProgram) -> some View {
-        AppCard {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let dateRangeLabel = dateRangeLabel(program) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "calendar")
-                                .font(.app(size: 11))
-                            Text(dateRangeLabel)
-                                .font(.app(size: 12))
+        let dateLabel = dateRangeLabel(program)
+        return AppCard {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 10) {
+                    // Ligne du haut : la période (ou le nom s'il n'y en a pas) et le statut à droite.
+                    HStack(alignment: .center, spacing: 8) {
+                        if let dateLabel {
+                            HStack(spacing: 4) {
+                                Image(systemName: "calendar")
+                                    .font(.app(size: 11))
+                                Text(dateLabel)
+                                    .font(.app(size: 12))
+                            }
+                            .foregroundStyle(AppTheme.textSecondary)
+                        } else {
+                            titleText(program)
                         }
-                        .foregroundStyle(AppTheme.textSecondary)
+                        Spacer(minLength: 8)
+                        statusTag(program.status)
                     }
-                    Text(program.title)
-                        .font(.app(size: 16, weight: .semibold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                    objectiveLines(for: program)
+                    if dateLabel != nil {
+                        titleText(program)
+                    }
+                    ProgramObjectivesSummary(program: program)
                 }
-                Spacer(minLength: 0)
-                VStack(spacing: 8) {
-                    statusTag(program.status)
-                        .padding(.top, -2)
-                    Image(systemName: "chevron.right")
-                        .font(.app(size: 12))
-                        .foregroundStyle(AppTheme.textSecondary)
-                }
+                Image(systemName: "chevron.right")
+                    .font(.app(size: 12))
+                    .foregroundStyle(AppTheme.textSecondary)
             }
         }
     }
 
-    /// Objectifs principaux en lignes (nom à gauche, valeur chiffrée à droite). Les indicateurs ne
-    /// sont pas listés ici (ce ne sont pas des objectifs). Un nom trop long se coupe avec « … »
-    /// au lieu de déformer la carte.
-    @ViewBuilder
-    private func objectiveLines(for program: TrainingProgram) -> some View {
-        let objectives = program.principalObjectives
-        if !objectives.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(objectives.enumerated()), id: \.element.id) { index, objective in
-                    if index > 0 { Divider().overlay(AppTheme.border) }
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(objective.name)
-                            .font(.app(size: 13))
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Spacer(minLength: 4)
-                        if let value = objective.compactValue {
-                            Text(value)
-                                .font(.app(size: 13, weight: .semibold))
-                                .foregroundStyle(AppTheme.textPrimary)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
-                    }
-                    .padding(.vertical, 5)
-                }
-            }
-        }
+    private func titleText(_ program: TrainingProgram) -> some View {
+        Text(program.title)
+            .font(.app(size: 16, weight: .semibold))
+            .foregroundStyle(AppTheme.textPrimary)
+            .lineLimit(2)
     }
 
     private func dateRangeLabel(_ program: TrainingProgram) -> String? {

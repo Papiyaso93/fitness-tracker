@@ -265,6 +265,9 @@ enum BilanRestoreImporter {
             targetValue: dto.targetValue,
             order: order
         )
+        if let outcome = dto.outcome.flatMap(ObjectiveOutcome.init(rawValue:)) {
+            objective.setOutcome(outcome, on: dto.outcomeDate ?? .now)
+        }
         objective.program = program
         objective.cycle = cycle
         return objective
