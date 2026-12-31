@@ -179,6 +179,8 @@ struct CreateProgramView: View {
             isMeasurable: draft.isMeasurable,
             freeText: draft.isMeasurable ? nil : draft.freeText,
             metricType: draft.isMeasurable ? draft.metricType : nil,
+            customMetricName: draft.isMeasurable && draft.metricType == .autre ? draft.customMetricName : nil,
+            customUnit: draft.isMeasurable && draft.metricType == .autre ? draft.customUnit : nil,
             mode: draft.isMeasurable && !draft.isTrackingOnly ? draft.mode : nil,
             startValue: draft.isMeasurable && !draft.isTrackingOnly && draft.mode == .progression ? Double(draft.startValue) : nil,
             targetValue: draft.isMeasurable && !draft.isTrackingOnly ? Double(draft.targetValue) : nil,
