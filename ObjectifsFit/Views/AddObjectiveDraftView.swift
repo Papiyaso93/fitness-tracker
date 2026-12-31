@@ -247,9 +247,9 @@ struct AddIndicatorsView: View {
                 Section {
                     TextField("Ex : force, sommeil, énergie…", text: $freeText)
                 } header: {
-                    formSectionHeader("Autre (libellé libre)")
+                    formSectionHeader("Autre indicateur")
                 } footer: {
-                    Text("Un libellé libre sert de rappel : il n'a pas de mesure associée.")
+                    Text("Un simple rappel, sans mesure à saisir.")
                 }
             }
             .navigationTitle("Indicateurs")
