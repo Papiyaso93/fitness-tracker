@@ -8,12 +8,6 @@ struct ProgramDetailView: View {
 
     @State private var showingCreateCycle = false
     @State private var showingEdit = false
-    @State private var indicatorsExpanded = false
-
-    /// Au-delà de ce nombre, la liste se replie derrière "Voir plus" — les objectifs principaux
-    /// n'ont pas de limite stricte (juste une recommandation de 2), donc rien n'empêche d'en créer
-    /// beaucoup, pareil pour les indicateurs qui peuvent facilement s'accumuler.
-    private let collapsedObjectiveCount = 2
 
     private var sortedCycles: [Cycle] {
         let programID = program.id
@@ -163,7 +157,6 @@ struct ProgramDetailView: View {
 
     private var indicatorsSection: some View {
         let objectives = program.secondaryObjectives
-        let visible = indicatorsExpanded ? objectives : Array(objectives.prefix(collapsedObjectiveCount * 2))
         return SectionGroup {
             sectionTitle("Indicateurs", icon: "chart.line.uptrend.xyaxis")
             if objectives.isEmpty {
@@ -173,29 +166,12 @@ struct ProgramDetailView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(visible) { objective in
-                        IndicatorTileView(objective: objective)
+                FlowLayout(spacing: 8) {
+                    ForEach(objectives) { objective in
+                        IndicatorTagView(objective: objective)
                     }
                 }
-                showMoreButton(count: objectives.count, limit: collapsedObjectiveCount * 2, expanded: $indicatorsExpanded)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func showMoreButton(count: Int, limit: Int? = nil, expanded: Binding<Bool>) -> some View {
-        if count > (limit ?? collapsedObjectiveCount) {
-            Button {
-                expanded.wrappedValue.toggle()
-            } label: {
-                CollapsibleHeaderLabel(isExpanded: expanded.wrappedValue) {
-                    Text(expanded.wrappedValue ? "Voir moins" : "Voir plus")
-                        .font(.app(size: 13, weight: .medium))
-                        .foregroundStyle(AppTheme.accent)
-                }
-            }
-            .padding(.top, 2)
         }
     }
 

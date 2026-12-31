@@ -52,7 +52,7 @@ struct CreateProgramView: View {
                 } header: {
                     sectionHeaderWithAdd("Indicateurs à suivre", isEmpty: secondaryDrafts.isEmpty) { addingCategory = .indicateur }
                 } footer: {
-                    Text("Des repères en complément des objectifs principaux.")
+                    Text("Des mesures à surveiller en complément, sans cible.")
                 }
 
                 Section {
@@ -81,11 +81,11 @@ struct CreateProgramView: View {
                 }
             }
             .sheet(item: $addingCategory) { category in
-                AddObjectiveDraftView { draft in
-                    if category == .principal {
-                        principalDrafts.append(draft)
-                    } else {
-                        secondaryDrafts.append(draft)
+                if category == .principal {
+                    AddObjectiveDraftView { principalDrafts.append($0) }
+                } else {
+                    AddIndicatorsView(alreadyUsed: Set(secondaryDrafts.filter(\.isMeasurable).map(\.metricType))) {
+                        secondaryDrafts.append(contentsOf: $0)
                     }
                 }
             }
@@ -179,9 +179,9 @@ struct CreateProgramView: View {
             isMeasurable: draft.isMeasurable,
             freeText: draft.isMeasurable ? nil : draft.freeText,
             metricType: draft.isMeasurable ? draft.metricType : nil,
-            mode: draft.isMeasurable ? draft.mode : nil,
-            startValue: draft.isMeasurable && draft.mode == .progression ? Double(draft.startValue) : nil,
-            targetValue: draft.isMeasurable ? Double(draft.targetValue) : nil,
+            mode: draft.isMeasurable && !draft.isTrackingOnly ? draft.mode : nil,
+            startValue: draft.isMeasurable && !draft.isTrackingOnly && draft.mode == .progression ? Double(draft.startValue) : nil,
+            targetValue: draft.isMeasurable && !draft.isTrackingOnly ? Double(draft.targetValue) : nil,
             order: order
         )
         objective.program = program
