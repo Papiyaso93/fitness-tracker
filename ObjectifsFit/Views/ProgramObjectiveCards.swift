@@ -55,11 +55,21 @@ struct ObjectiveCardView: View {
         return (objective.mode == .maintien ? "Maintien " : "Cible ") + target.formatted() + unit
     }
 
-    private var progress: Double? {
+    /// Avancement entre le départ (0) et la cible (1). Négatif quand la mesure va dans le sens
+    /// inverse de la cible ; 0 tant qu'il n'y a pas de mesure. Nil sans départ ni cible exploitables.
+    private var signedProgress: Double? {
         guard objective.mode == .progression, let start = objective.startValue,
               let target = objective.targetValue, target != start else { return nil }
         guard let current = latest?.value else { return 0 }
-        return min(1, max(0, (current - start) / (target - start)))
+        return (current - start) / (target - start)
+    }
+
+    private var isGoingWrongWay: Bool {
+        (signedProgress ?? 0) < 0
+    }
+
+    private func valueWithUnit(_ value: Double, showUnit: Bool = true) -> String {
+        objective.unitLabel.isEmpty || !showUnit ? value.formatted() : "\(value.formatted()) \(objective.unitLabel)"
     }
 
     private var measuredContent: some View {
@@ -82,11 +92,18 @@ struct ObjectiveCardView: View {
                     if let latest {
                         Text(latest.value.formatted())
                             .font(.app(size: 24, weight: .semibold))
-                            .foregroundStyle(AppTheme.textPrimary)
+                            .foregroundStyle(isGoingWrongWay ? AppTheme.negativeText : AppTheme.textPrimary)
                         if !objective.unitLabel.isEmpty {
                             Text(objective.unitLabel)
                                 .font(.app(size: 13))
                                 .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        if isGoingWrongWay, let start = objective.startValue {
+                            let gap = abs(latest.value - start)
+                            Text("\(latest.value > start ? "↑" : "↓") \(gap.formatted()) depuis le départ")
+                                .font(.app(size: 12))
+                                .foregroundStyle(AppTheme.negativeText)
+                                .padding(.leading, 4)
                         }
                     } else {
                         Text("Aucune mesure")
@@ -96,60 +113,107 @@ struct ObjectiveCardView: View {
                     }
                 }
             }
-            if let progress {
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(AppTheme.border.opacity(0.5))
-                        Capsule().fill(AppTheme.progressFill).frame(width: geometry.size.width * progress)
-                    }
+            if let signedProgress {
+                progressBar(signedProgress)
+                    .padding(.top, 8)
+            }
+            footer
+        }
+    }
+
+    /// La barre part du bord gauche (le départ) et avance vers la cible. Dans le mauvais sens, le
+    /// départ se matérialise par un trait et une barre rouge recule à sa gauche.
+    private func progressBar(_ value: Double) -> some View {
+        let t = CGFloat(min(1, max(-1, value)))
+        // Départ au bord gauche ; le trait n'apparaît que si on est plus loin de la cible qu'au départ.
+        let tick: CGFloat = t < 0 ? 0.14 : 0
+        return GeometryReader { geometry in
+            let width = geometry.size.width
+            let tickX = width * tick
+            ZStack(alignment: .leading) {
+                Capsule().fill(AppTheme.border.opacity(0.5)).frame(height: 6)
+                if t > 0 {
+                    Capsule().fill(AppTheme.progressFill)
+                        .frame(width: max(6, (width - tickX) * t), height: 6)
+                        .offset(x: tickX)
+                } else if t < 0 {
+                    Capsule().fill(AppTheme.negativeFill)
+                        .frame(width: max(6, tickX * -t), height: 6)
+                        .offset(x: tickX - max(6, tickX * -t))
                 }
-                .frame(height: 6)
-                .padding(.top, 6)
+                if t < 0 {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(AppTheme.textPrimary)
+                        .frame(width: 2, height: 14)
+                        .offset(x: tickX - 1)
+                }
             }
-            if let targetText {
-                Text(targetText)
-                    .font(.app(size: 12))
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: progress == nil ? .leading : .trailing)
-                    .padding(.top, progress == nil ? 0 : 2)
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 14)
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        let showStart = signedProgress != nil
+        if showStart || targetText != nil {
+            HStack {
+                if showStart, let start = objective.startValue {
+                    Label(valueWithUnit(start, showUnit: objective.unitLabel.count <= 4), systemImage: "flag.checkered")
+                }
+                Spacer(minLength: 8)
+                if let target = objective.targetValue {
+                    Label(
+                        (objective.mode == .maintien ? "Maintien " : "") + valueWithUnit(target),
+                        systemImage: "target"
+                    )
+                }
             }
+            .font(.app(size: 12))
+            .foregroundStyle(AppTheme.textSecondary)
+            .padding(.top, 6)
         }
     }
 
     // MARK: Objectif oui / non
 
     private var outcomeContent: some View {
-        HStack(spacing: 8) {
-            Text(objective.name)
-                .font(.app(size: 15, weight: .semibold))
-                .foregroundStyle(AppTheme.textPrimary)
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(objective.name)
+                    .font(.app(size: 15, weight: .semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                outcomeTag
+            }
             Spacer(minLength: 8)
-            outcomeLabel
+            if let date = objective.outcomeDate, objective.outcome != nil {
+                Text(AppDateFormat.dayMonth.string(from: date))
+                    .font(.app(size: 11))
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
             chevron
         }
     }
 
-    @ViewBuilder
-    private var outcomeLabel: some View {
-        switch objective.outcome {
-        case .atteint:
-            Text(outcomeText("✓ Atteint"))
-                .font(.app(size: 12, weight: .medium))
-                .foregroundStyle(AppTheme.progressFill)
-        case .nonAtteint:
-            Text(outcomeText("Pas atteint"))
-                .font(.app(size: 12, weight: .medium))
-                .foregroundStyle(AppTheme.textSecondary)
-        case nil:
-            Text("À valider")
-                .font(.app(size: 12))
-                .foregroundStyle(AppTheme.textSecondary)
-        }
-    }
-
-    private func outcomeText(_ label: String) -> String {
-        guard let date = objective.outcomeDate else { return label }
-        return "\(label) · \(AppDateFormat.dayMonth.string(from: date))"
+    /// À valider gris, Atteint vert, Pas atteint rouge doux.
+    private var outcomeTag: some View {
+        let (label, text, fill): (String, Color, Color) = {
+            switch objective.outcome {
+            case .atteint:
+                return ("✓ Atteint", Color(light: "2F6B3B", dark: "9BD3A6"), Color(light: "E3F1E4", dark: "223A27"))
+            case .nonAtteint:
+                return ("Pas atteint", Color(light: "B8453A", dark: "F0988C"), Color(light: "F8E6E3", dark: "442724"))
+            case nil:
+                return ("À valider", Color(light: "6B6259", dark: "B5ADA3"), Color(light: "EDEAE5", dark: "33302C"))
+            }
+        }()
+        return Text(label)
+            .font(.app(size: 11, weight: .medium))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
+            .background(fill)
+            .foregroundStyle(text)
+            .clipShape(Capsule())
     }
 
     private var chevron: some View {
@@ -274,24 +338,22 @@ struct ObjectiveMeasureSheet: View {
                     formSectionHeader(targetText.map { "Nouvelle mesure · \($0)" } ?? "Nouvelle mesure")
                 }
 
-                Section {
-                    if entries.isEmpty {
-                        Text("Aucune mesure enregistrée pour l'instant.")
-                            .font(.app(size: 13))
-                            .foregroundStyle(AppTheme.textSecondary)
-                    } else {
-                        ForEach(entries.prefix(8)) { entry in
+                if !entries.isEmpty {
+                    Section {
+                        NavigationLink {
+                            MeasurementDetailView(type: type)
+                        } label: {
                             HStack {
-                                Text(AppDateFormat.dayFullMonth.string(from: entry.date))
-                                    .font(.app(size: 14))
+                                Text("Historique")
+                                    .font(.app(size: 15))
                                 Spacer()
-                                Text(entry.value.formatted() + (type.unit.isEmpty ? "" : " \(type.unit)"))
-                                    .font(.app(size: 14, weight: .semibold))
+                                Text("\(entries.count) mesure\(entries.count > 1 ? "s" : "")")
+                                    .font(.app(size: 13))
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
                         }
                     }
-                } header: { formSectionHeader("Historique") }
+                }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -305,7 +367,7 @@ struct ObjectiveMeasureSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(340), .large])
     }
 
     private func save() {

@@ -8,7 +8,6 @@ struct ProgramDetailView: View {
 
     @State private var showingCreateCycle = false
     @State private var showingEdit = false
-    @State private var principalExpanded = false
     @State private var indicatorsExpanded = false
 
     /// Au-delà de ce nombre, la liste se replie derrière "Voir plus" — les objectifs principaux
@@ -144,7 +143,6 @@ struct ProgramDetailView: View {
 
     private var principalSection: some View {
         let objectives = program.principalObjectives
-        let visible = principalExpanded ? objectives : Array(objectives.prefix(collapsedObjectiveCount))
         return SectionGroup {
             sectionTitle("Objectifs", icon: "target")
             if objectives.isEmpty {
@@ -155,11 +153,10 @@ struct ProgramDetailView: View {
                 }
             } else {
                 VStack(spacing: 10) {
-                    ForEach(visible) { objective in
+                    ForEach(objectives) { objective in
                         ObjectiveCardView(objective: objective)
                     }
                 }
-                showMoreButton(count: objectives.count, expanded: $principalExpanded)
             }
         }
     }
