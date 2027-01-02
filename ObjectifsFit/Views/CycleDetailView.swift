@@ -35,10 +35,7 @@ struct CycleDetailView: View {
                         }
 
                         if !cycle.objectifsPrincipaux.isEmpty {
-                            qualityTags(cycle.objectifsPrincipaux, color: AppTheme.accent)
-                        }
-                        if !cycle.objectifsSecondaires.isEmpty {
-                            qualityTags(cycle.objectifsSecondaires, color: AppTheme.textSecondary)
+                            axisTags
                         }
                     }
                 }
@@ -56,7 +53,7 @@ struct CycleDetailView: View {
                     } else {
                         VStack(spacing: 10) {
                             ForEach(cycle.sortedObjectives) { objective in
-                                AppCard { objectiveRow(objective) }
+                                ObjectiveCardView(objective: objective)
                             }
                         }
                     }
@@ -97,43 +94,7 @@ struct CycleDetailView: View {
     }
 
     private var statusTag: some View {
-        let color: Color = {
-            switch cycle.status {
-            case .aVenir: return AppTheme.textSecondary
-            case .enCours: return AppTheme.accent
-            case .termine: return AppTheme.secondary
-            }
-        }()
-        return Text(cycle.status.rawValue)
-            .font(.app(size: 11, weight: .medium))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
-    }
-
-    private func objectiveRow(_ objective: ProgramObjective) -> some View {
-        HStack {
-            objectiveSummaryText(objective)
-            Spacer(minLength: 0)
-        }
-    }
-
-    /// Découpe "Nom : valeur" pour mettre le nom en gras et la valeur en dessous — même traitement
-    /// neutre (pas de couleur d'accent sur la valeur) que la fiche programme.
-    private func objectiveSummaryText(_ objective: ProgramObjective) -> some View {
-        let parts = objective.summary.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-        return VStack(alignment: .leading, spacing: 2) {
-            if parts.count == 2 {
-                Text(parts[0]).font(.app(size: 15, weight: .semibold)).foregroundStyle(AppTheme.textPrimary)
-                Text(parts[1]).font(.app(size: 13)).foregroundStyle(AppTheme.textSecondary)
-            } else {
-                Text(objective.summary)
-                    .font(.app(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
-            }
-        }
+        ProgramStatusTag(status: cycle.status)
     }
 
     private func weekRow(_ week: Int) -> some View {
@@ -154,15 +115,22 @@ struct CycleDetailView: View {
         }
     }
 
-    private func qualityTags(_ qualities: [PhysicalQuality], color: Color) -> some View {
-        HStack(spacing: 6) {
-            ForEach(qualities) { quality in
-                Text(quality.rawValue)
-                    .font(.app(size: 11, weight: .medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(color.opacity(0.12))
-                    .foregroundStyle(color)
+    private var cycleSessions: [CycleSession] {
+        allSessions.filter { $0.cycle?.id == cycle.id }
+    }
+
+    /// Un tag par axe avec le nombre de séances du cycle qui le travaillent, pour vérifier que le
+    /// plan colle au focus du cycle.
+    private var axisTags: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(cycle.objectifsPrincipaux) { quality in
+                let count = cycleSessions.filter { $0.objective == quality }.count
+                Text("\(quality.rawValue) · \(count) séance\(count > 1 ? "s" : "")")
+                    .font(.app(size: 12, weight: .medium))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.textPrimary.opacity(0.07))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .clipShape(Capsule())
             }
         }

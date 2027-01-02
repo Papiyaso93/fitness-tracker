@@ -47,8 +47,14 @@ struct HomeView: View {
 
     /// Le cycle du programme actif dont la période couvre le jour affiché.
     private var activeCycle: Cycle? {
-        guard let activeProgram else { return nil }
-        return allCycles.first {
+        coveringCycles.first { !$0.isProgramPlan } ?? coveringCycles.first
+    }
+
+    /// Tous les cycles du programme actif dont la période couvre le jour affiché (un vrai cycle et,
+    /// possiblement, le plan du programme).
+    private var coveringCycles: [Cycle] {
+        guard let activeProgram else { return [] }
+        return allCycles.filter {
             $0.program?.id == activeProgram.id && $0.startDate.isOnOrBefore(selectedDate) && selectedDate.isOnOrBefore($0.endDate)
         }
     }
@@ -74,8 +80,9 @@ struct HomeView: View {
         var sessions = allSessions.filter {
             $0.cycle == nil && $0.isAdHoc && $0.adHocDate.map { Calendar.current.isDate($0, inSameDayAs: selectedDate) } == true
         }
-        if let cycle = activeCycle {
-            sessions += allSessions.filter { $0.cycle?.id == cycle.id && $0.weekNumber == weekNumber && $0.weekday == weekday }
+        for cycle in coveringCycles {
+            let week = cycle.weekNumber(for: selectedDate)
+            sessions += allSessions.filter { $0.cycle?.id == cycle.id && $0.weekNumber == week && $0.weekday == weekday }
         }
         return sessions.sorted { $0.order < $1.order }
     }

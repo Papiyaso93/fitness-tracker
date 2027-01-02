@@ -170,6 +170,7 @@ struct EditSessionView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle(existingSession == nil ? "Nouvelle séance" : "Modifier la séance")
             .navigationBarTitleDisplayMode(existingSession == nil ? .large : .inline)
             .toolbar {

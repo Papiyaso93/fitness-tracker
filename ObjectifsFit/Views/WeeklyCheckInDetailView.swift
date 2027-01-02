@@ -79,6 +79,7 @@ struct WeeklyCheckInDetailView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Bilan du \(AppDateFormat.dayFullMonth.string(from: checkIn.weekDate))")
         .navigationBarTitleDisplayMode(.inline)
     }

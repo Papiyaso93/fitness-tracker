@@ -85,6 +85,7 @@ struct AddExerciseDefinitionView: View {
                     Text("Concerne les exercices au poids du corps.")
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouvel exercice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

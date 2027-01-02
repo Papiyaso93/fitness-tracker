@@ -70,6 +70,7 @@ struct CreateProgramView: View {
                     Text("Permet de situer les objectifs dans le temps.")
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouveau programme")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

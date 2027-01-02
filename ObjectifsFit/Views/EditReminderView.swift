@@ -71,6 +71,7 @@ struct EditReminderView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Rappel")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: reminder.title) { _, _ in NotificationManager.schedule(reminder) }

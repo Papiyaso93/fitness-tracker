@@ -45,6 +45,7 @@ struct AddBodyMeasurementView: View {
                     }
                 } header: { formSectionHeader("Valeur", required: true) }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouvelle mesure")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

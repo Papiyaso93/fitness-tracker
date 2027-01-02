@@ -165,6 +165,7 @@ struct AddObjectiveDraftView: View {
                     } header: { formSectionHeader("Description", required: true) }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouvel objectif")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -252,6 +253,7 @@ struct AddIndicatorsView: View {
                     Text("Un simple rappel, sans mesure à saisir.")
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Indicateurs")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

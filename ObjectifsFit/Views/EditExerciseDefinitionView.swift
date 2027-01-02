@@ -101,6 +101,7 @@ struct EditExerciseDefinitionView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Exercice")
         .navigationBarTitleDisplayMode(.inline)
     }

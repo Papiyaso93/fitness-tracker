@@ -41,6 +41,7 @@ struct AddAdHocSessionView: View {
                     TextField("Ex: Push improvisé", text: $title)
                 } header: { formSectionHeader("Titre", required: true) }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouvelle séance")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
