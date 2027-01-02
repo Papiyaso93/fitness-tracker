@@ -83,6 +83,7 @@ struct MealEntryView: View {
                     MealSensationField(selection: $sensation)
                 } header: { formSectionHeader("Sensation", required: true) }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouveau repas")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

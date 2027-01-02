@@ -100,6 +100,7 @@ struct CycleDTO: Codable {
     var isActive: Bool
     var status: String
     var notes: String?
+    var isProgramPlan: Bool?
     var objectifsPrincipaux: [String]
     var objectifsSecondaires: [String]
     var objectives: [ObjectiveDTO]
@@ -278,6 +279,7 @@ enum BilanExportBuilder {
             isActive: cycle.isActive,
             status: cycle.status.rawValue,
             notes: cycle.notes,
+            isProgramPlan: cycle.isProgramPlan,
             objectifsPrincipaux: cycle.objectifsPrincipaux.map(\.rawValue),
             objectifsSecondaires: cycle.objectifsSecondaires.map(\.rawValue),
             objectives: cycle.sortedObjectives.map(objectiveDTO)

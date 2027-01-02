@@ -16,13 +16,45 @@ struct CreateCycleView: View {
     @State private var secondaires: Set<PhysicalQuality> = []
     @State private var objectiveDrafts: [ObjectiveDraft] = []
     @State private var showingAddObjective = false
+    @State private var jalons: [UUID: JalonInput] = [:]
+    @Query(sort: \BodyMeasurementEntry.date, order: .reverse) private var measurements: [BodyMeasurementEntry]
+
+    /// Un objectif du programme repris comme jalon : coché ou non, avec sa cible intermédiaire.
+    private struct JalonInput {
+        var included = false
+        var target = ""
+    }
 
     private var endDate: Date {
         Calendar.current.date(byAdding: .day, value: weekCount * 7, to: startDate) ?? startDate
     }
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && !principales.isEmpty
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && !principales.isEmpty && jalonsAreValid
+    }
+
+    /// Un jalon chiffré coché doit avoir une cible intermédiaire valide.
+    private var jalonsAreValid: Bool {
+        program.principalObjectives.allSatisfy { objective in
+            guard let input = jalons[objective.id], input.included, isProgressionJalon(objective) else { return true }
+            return Double(input.target.replacingOccurrences(of: ",", with: ".")) != nil
+        }
+    }
+
+    private func isProgressionJalon(_ objective: ProgramObjective) -> Bool {
+        objective.trackedMetric != nil && objective.mode == .progression && objective.targetValue != nil
+    }
+
+    private func latestValue(_ type: ObjectiveMetricType) -> Double? {
+        measurements.first { $0.type == type }?.value
+    }
+
+    /// Séances du plan du programme que ce cycle va reprendre, et les semaines du plan concernées.
+    private var adoption: (count: Int, firstWeek: Int, lastWeek: Int)? {
+        let sessions = ProgramPlan.adoptableSessions(program: program, cycleStart: startDate, cycleEnd: endDate)
+        guard !sessions.isEmpty else { return nil }
+        let weeks = sessions.map(\.session.weekNumber)
+        return (sessions.count, weeks.min() ?? 1, weeks.max() ?? 1)
     }
 
     /// Métriques déjà suivies par le programme — le cycle ne peut viser autre chose sans passer par "Autre".
@@ -53,34 +85,34 @@ struct CreateCycleView: View {
                 } header: {
                     formSectionHeader("Période")
                 } footer: {
-                    Text("Se termine le \(formatted(endDate)).")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Se termine le \(formatted(endDate)).")
+                        if let adoption {
+                            let weeks = adoption.firstWeek == adoption.lastWeek
+                                ? "la semaine \(adoption.firstWeek)"
+                                : "les semaines \(adoption.firstWeek) à \(adoption.lastWeek)"
+                            Text("Ce cycle reprend \(weeks) du plan du programme, avec \(adoption.count) séance\(adoption.count > 1 ? "s" : ""). Tu pourras les modifier depuis le cycle.")
+                                .foregroundStyle(AppTheme.textPrimary)
+                        }
+                    }
                 }
 
                 Section {
                     NavigationLink {
-                        QualitySelectionView(title: "Qualités principales", selection: $principales)
+                        QualitySelectionView(title: "Axes du cycle", selection: $principales)
                     } label: {
                         qualitiesRow(principales)
                     }
                 } header: {
-                    formSectionHeader("Qualités principales", required: true)
+                    formSectionHeader("Axes du cycle", required: true)
                 } footer: {
-                    Text("Qualité(s) à développer en priorité.")
+                    Text("Un ou deux axes sur lesquels se concentrer pendant ce cycle.")
                 }
 
                 Section {
-                    NavigationLink {
-                        QualitySelectionView(title: "Qualités secondaires", selection: $secondaires)
-                    } label: {
-                        qualitiesRow(secondaires)
+                    ForEach(program.principalObjectives) { objective in
+                        jalonRow(objective)
                     }
-                } header: {
-                    formSectionHeader("Qualités secondaires")
-                } footer: {
-                    Text("Qualité(s) travaillée(s) en complément.")
-                }
-
-                Section {
                     ForEach(objectiveDrafts) { draft in
                         HStack {
                             objectiveDraftText(draft)
@@ -93,15 +125,14 @@ struct CreateCycleView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    if objectiveDrafts.isEmpty {
-                        addObjectiveRow(label: "Ajouter un objectif") { showingAddObjective = true }
-                    }
+                    addObjectiveRow(label: "Autre objectif") { showingAddObjective = true }
                 } header: {
-                    sectionHeaderWithAdd("Objectifs du cycle", isEmpty: objectiveDrafts.isEmpty) { showingAddObjective = true }
+                    formSectionHeader("Objectifs du cycle")
                 } footer: {
-                    Text("Jalon intermédiaire vers l'objectif du programme.")
+                    Text("Choisis ce que ce cycle doit faire avancer, avec une cible intermédiaire.")
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouveau cycle")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -228,6 +259,46 @@ struct CreateCycleView: View {
         }
     }
 
+    private func jalonRow(_ objective: ProgramObjective) -> some View {
+        let input = jalons[objective.id] ?? JalonInput()
+        return VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: Binding(
+                get: { input.included },
+                set: { jalons[objective.id, default: JalonInput()].included = $0 }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(objective.name)
+                        .font(.app(size: 15, weight: .semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                    if let compact = objective.compactValue {
+                        Text("Programme : \(compact)")
+                            .font(.app(size: 12))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                }
+            }
+            if input.included, isProgressionJalon(objective), let type = objective.trackedMetric {
+                HStack {
+                    Text("Départ")
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Text((latestValue(type) ?? objective.startValue).map { $0.formatted() } ?? "?")
+                    Spacer()
+                    Text("Cible du cycle")
+                        .foregroundStyle(AppTheme.textSecondary)
+                    TextField("0", text: Binding(
+                        get: { input.target },
+                        set: { jalons[objective.id, default: JalonInput()].target = $0 }
+                    ))
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 70)
+                }
+                .font(.app(size: 13))
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
     private func save() {
         let cycle = Cycle(
             name: name.trimmingCharacters(in: .whitespaces),
@@ -241,7 +312,44 @@ struct CreateCycleView: View {
         )
         context.insert(cycle)
 
-        for (index, draft) in objectiveDrafts.enumerated() {
+        var order = 0
+        for programObjective in program.principalObjectives {
+            guard let input = jalons[programObjective.id], input.included else { continue }
+            let jalon: ProgramObjective
+            if isProgressionJalon(programObjective), let type = programObjective.trackedMetric,
+               let target = Double(input.target.replacingOccurrences(of: ",", with: ".")) {
+                jalon = ProgramObjective(
+                    category: .principal,
+                    isMeasurable: true,
+                    metricType: type,
+                    mode: .progression,
+                    startValue: latestValue(type) ?? programObjective.startValue,
+                    targetValue: target,
+                    order: order
+                )
+            } else {
+                // Objectif oui / non, maintien ou mesure non suivie : repris tel quel.
+                jalon = ProgramObjective(
+                    category: .principal,
+                    isMeasurable: programObjective.isMeasurable,
+                    freeText: programObjective.freeText,
+                    metricType: programObjective.metricType,
+                    customMetricName: programObjective.customMetricName,
+                    customUnit: programObjective.customUnit,
+                    mode: programObjective.mode,
+                    startValue: programObjective.startValue,
+                    targetValue: programObjective.targetValue,
+                    order: order
+                )
+            }
+            jalon.cycle = cycle
+            context.insert(jalon)
+            order += 1
+        }
+
+        for draft in objectiveDrafts {
+            let index = order
+            order += 1
             let objective = ProgramObjective(
                 category: .principal,
                 isMeasurable: draft.isMeasurable,
@@ -258,7 +366,8 @@ struct CreateCycleView: View {
             context.insert(objective)
         }
 
-        toast.show("Cycle créé")
+        let adopted = ProgramPlan.adopt(into: cycle, program: program)
+        toast.show(adopted > 0 ? "Cycle créé · \(adopted) séance\(adopted > 1 ? "s" : "") reprise\(adopted > 1 ? "s" : "") du plan" : "Cycle créé")
         dismiss()
     }
 

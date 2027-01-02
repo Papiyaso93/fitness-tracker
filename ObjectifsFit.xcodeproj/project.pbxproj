@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		003901B286CD91E67FA45389 /* AddBodyMeasurementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F9D4A40EAFDDCDC269308C2 /* AddBodyMeasurementView.swift */; };
 		03B66F799AFAE83810F993A7 /* DateFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4036A2832918A1D3F285D4B /* DateFormatting.swift */; };
+		0934303BC04A5DA4E4FF1CAC /* ProgramPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D2CFC189DA21B9A90A94296 /* ProgramPlanView.swift */; };
 		0979A53F136B64C764D8B1FA /* PlannedExercise.swift in Sources */ = {isa = PBXBuildFile; fileRef = B23F85731AB7BFC7A7283513 /* PlannedExercise.swift */; };
 		09B9510263E44991C2EBE618 /* ProgramUpdater.swift in Sources */ = {isa = PBXBuildFile; fileRef = F984FB12F432BC90F0127803 /* ProgramUpdater.swift */; };
 		0CAA24A6B168C5F4BCD10038 /* ProgramObjective.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39FFED54583DD7FADE3FA348 /* ProgramObjective.swift */; };
@@ -63,6 +64,7 @@
 		8DF1601263B6097A5A9BACBE /* WeeklyCheckInEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B2101A09F55AB81DED7F258 /* WeeklyCheckInEntryView.swift */; };
 		8F9B4E91A8C3D2A31E4DD4FF /* TrainingEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB30D50A5B19AFCA279AEF10 /* TrainingEnums.swift */; };
 		90724ED25D7E90597628C8AB /* PreUpdateBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3517AAE02BD167AE895836AE /* PreUpdateBackup.swift */; };
+		95EB860A394760BB89A13321 /* ProgramPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B66249795432F33731A338A /* ProgramPlan.swift */; };
 		96B6C81A07BA415DF3FF5E01 /* BilanRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B26219C2EC986444FE7040 /* BilanRowView.swift */; };
 		991ED5699224F79E07720DF4 /* ExerciseLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC055BAA611334547C7A2FD1 /* ExerciseLibraryView.swift */; };
 		999CFAD40455C0E46212B3FA /* ExerciseRanking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F3D694AAB2660D9C7D6C532 /* ExerciseRanking.swift */; };
@@ -123,7 +125,9 @@
 		11DDE25AFA7804284F0A43C1 /* AddAdHocSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAdHocSessionView.swift; sourceTree = "<group>"; };
 		148E85CC92E542E411C91067 /* HistoryCSVImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCSVImporter.swift; sourceTree = "<group>"; };
 		15F3CAB44F6893AF7DFD1409 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
+		1B66249795432F33731A338A /* ProgramPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramPlan.swift; sourceTree = "<group>"; };
 		24684A4C3B7CD46C9EA8E51E /* WeekDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekDetailView.swift; sourceTree = "<group>"; };
+		2D2CFC189DA21B9A90A94296 /* ProgramPlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramPlanView.swift; sourceTree = "<group>"; };
 		3064AAFD55552CE0A6AF6541 /* BodyweightCoefficients.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyweightCoefficients.swift; sourceTree = "<group>"; };
 		3517AAE02BD167AE895836AE /* PreUpdateBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreUpdateBackup.swift; sourceTree = "<group>"; };
 		3604878B00F2196883B90DC1 /* MeasurementDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementDetailView.swift; sourceTree = "<group>"; };
@@ -311,6 +315,7 @@
 				B23F85731AB7BFC7A7283513 /* PlannedExercise.swift */,
 				4FB4FD0C46C907CA7E1850C3 /* PlanRemoval.swift */,
 				39FFED54583DD7FADE3FA348 /* ProgramObjective.swift */,
+				1B66249795432F33731A338A /* ProgramPlan.swift */,
 				BB16EC3281BCA5D922BCB92C /* Reminder.swift */,
 				575F2B82818BCE87EC10FC72 /* SessionCompletion.swift */,
 				75DE3A3051FDB58655B808AF /* SetBlocks.swift */,
@@ -372,6 +377,7 @@
 				B126A23750C7B771AD94B615 /* ProgramImportView.swift */,
 				ACCB92D29351594B3652BF19 /* ProgramObjectiveCards.swift */,
 				6BDB9AEAC33F922D7C7682B9 /* ProgramObjectivesSummary.swift */,
+				2D2CFC189DA21B9A90A94296 /* ProgramPlanView.swift */,
 				6448AEBC9E9549855073D233 /* QualitySelectionView.swift */,
 				15F3CAB44F6893AF7DFD1409 /* RootTabView.swift */,
 				92C91FF00C6EF747ED63B02E /* SettingsView.swift */,
@@ -569,6 +575,8 @@
 				0CAA24A6B168C5F4BCD10038 /* ProgramObjective.swift in Sources */,
 				C9D5BA4E9EAE0D8F22F0599C /* ProgramObjectiveCards.swift in Sources */,
 				0DBE229B99C6C0F126ACDB72 /* ProgramObjectivesSummary.swift in Sources */,
+				95EB860A394760BB89A13321 /* ProgramPlan.swift in Sources */,
+				0934303BC04A5DA4E4FF1CAC /* ProgramPlanView.swift in Sources */,
 				09B9510263E44991C2EBE618 /* ProgramUpdater.swift in Sources */,
 				D9592898CD39CF1388DC1A70 /* QualitySelectionView.swift in Sources */,
 				F1E3A0C2E6714FC5029FECA5 /* Reminder.swift in Sources */,

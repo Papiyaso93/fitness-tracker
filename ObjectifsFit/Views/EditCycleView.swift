@@ -65,22 +65,14 @@ struct EditCycleView: View {
 
                 Section {
                     NavigationLink {
-                        QualitySelectionView(title: "Qualités principales", selection: $principales)
+                        QualitySelectionView(title: "Axes du cycle", selection: $principales)
                     } label: {
                         qualitiesRow(principales)
                     }
                 } header: {
-                    formSectionHeader("Qualités principales", required: true)
-                }
-
-                Section {
-                    NavigationLink {
-                        QualitySelectionView(title: "Qualités secondaires", selection: $secondaires)
-                    } label: {
-                        qualitiesRow(secondaires)
-                    }
-                } header: {
-                    formSectionHeader("Qualités secondaires")
+                    formSectionHeader("Axes du cycle", required: true)
+                } footer: {
+                    Text("Un ou deux axes sur lesquels se concentrer pendant ce cycle.")
                 }
 
                 Section {
@@ -115,6 +107,7 @@ struct EditCycleView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Modifier le cycle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

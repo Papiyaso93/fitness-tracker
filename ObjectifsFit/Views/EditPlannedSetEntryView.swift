@@ -78,6 +78,7 @@ struct EditPlannedSetEntryView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Modifier la série")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

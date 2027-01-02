@@ -94,6 +94,7 @@ struct WeeklyCheckInEntryView: View {
                     moduleStep(orderedModules[step - 1])
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Bilan hebdomadaire")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

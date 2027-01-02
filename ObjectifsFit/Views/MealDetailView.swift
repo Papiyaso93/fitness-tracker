@@ -31,6 +31,7 @@ struct MealDetailView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Repas")
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -71,6 +71,7 @@ struct AddReminderView: View {
                     TextField("Message affiché dans la notification", text: $message, axis: .vertical)
                 } header: { formSectionHeader("Message", required: true) }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Nouveau rappel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

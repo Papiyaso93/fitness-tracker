@@ -5,6 +5,7 @@ struct ProgramDetailView: View {
     @Bindable var program: TrainingProgram
     @Environment(\.dismiss) private var dismiss
     @Query private var allCycles: [Cycle]
+    @Query private var allSessions: [CycleSession]
 
     @State private var showingCreateCycle = false
     @State private var showingEdit = false
@@ -12,7 +13,7 @@ struct ProgramDetailView: View {
     private var sortedCycles: [Cycle] {
         let programID = program.id
         return allCycles
-            .filter { $0.program?.id == programID }
+            .filter { $0.program?.id == programID && !$0.isProgramPlan }
             .sorted { $0.startDate < $1.startDate }
     }
 
@@ -56,9 +57,11 @@ struct ProgramDetailView: View {
 
                 indicatorsSection
 
+                planSection
+
                 SectionGroup {
                     HStack {
-                        SectionLabel(text: "Cycles")
+                        sectionTitle("Cycles", icon: "arrow.triangle.2.circlepath")
                         Spacer()
                         Button {
                             showingCreateCycle = true
@@ -175,6 +178,51 @@ struct ProgramDetailView: View {
         }
     }
 
+    /// Semaines du plan non reprises par un cycle, avec leurs séances.
+    private var planWeeks: [Int] {
+        guard let plan = program.planCycle else { return [] }
+        return ProgramPlan.visibleWeeks(of: plan, cycles: sortedCycles, sessions: allSessions)
+    }
+
+    /// Montré tant que le plan a des semaines hors cycles, ou quand le programme n'a aucun cycle
+    /// (c'est alors là qu'on planifie).
+    @ViewBuilder
+    private var planSection: some View {
+        let plan = program.planCycle
+        let sessionsInPlan = plan.map { plan in
+            allSessions.filter { $0.cycle?.id == plan.id && planWeeks.contains($0.weekNumber) }
+        } ?? []
+        let plannedWeeks = Set(sessionsInPlan.map(\.weekNumber)).count
+        if sortedCycles.isEmpty || plannedWeeks > 0 {
+            SectionGroup {
+                sectionTitle("Plan", icon: "calendar")
+                NavigationLink {
+                    ProgramPlanView(program: program)
+                } label: {
+                    AppCard {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Semaines du programme")
+                                    .font(.app(size: 15, weight: .semibold))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Text(plannedWeeks == 0
+                                     ? "Aucune semaine planifiée"
+                                     : "\(plannedWeeks) semaine\(plannedWeeks > 1 ? "s" : "") planifiée\(plannedWeeks > 1 ? "s" : "") · \(sessionsInPlan.count) séance\(sessionsInPlan.count > 1 ? "s" : "")")
+                                    .font(.app(size: 13))
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.app(size: 12))
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     private func cycleRow(_ cycle: Cycle) -> some View {
         NavigationLink {
             CycleDetailView(cycle: cycle)
@@ -193,18 +241,21 @@ struct ProgramDetailView: View {
                             .font(.app(size: 15, weight: .semibold))
                             .foregroundStyle(AppTheme.textPrimary)
                         if !cycle.objectifsPrincipaux.isEmpty {
-                            HStack(spacing: 6) {
+                            FlowLayout(spacing: 6) {
                                 ForEach(cycle.objectifsPrincipaux) { quality in
                                     Text(quality.rawValue)
                                         .font(.app(size: 11, weight: .medium))
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 3)
-                                        .background(AppTheme.accent.opacity(0.12))
-                                        .foregroundStyle(AppTheme.accent)
+                                        .background(AppTheme.textPrimary.opacity(0.07))
+                                        .foregroundStyle(AppTheme.textPrimary)
                                         .clipShape(Capsule())
                                 }
                             }
                         }
+                        Text(cycleSummary(cycle))
+                            .font(.app(size: 12))
+                            .foregroundStyle(AppTheme.textSecondary)
                     }
                     Spacer(minLength: 0)
                     VStack(spacing: 8) {
@@ -217,6 +268,13 @@ struct ProgramDetailView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private func cycleSummary(_ cycle: Cycle) -> String {
+        let objectives = cycle.objectives.count
+        let sessions = allSessions.filter { $0.cycle?.id == cycle.id }.count
+        let weeks = cycle.weekCount
+        return "\(objectives) objectif\(objectives > 1 ? "s" : "") · \(weeks) semaine\(weeks > 1 ? "s" : "") · \(sessions) séance\(sessions > 1 ? "s" : "")"
     }
 
     private func formatted(_ date: Date) -> String {

@@ -77,6 +77,7 @@ enum BilanRestoreImporter {
                 objectifsSecondaires: dto.objectifsSecondaires.compactMap(PhysicalQuality.init(rawValue:))
             )
             cycle.id = dto.id
+            cycle.isProgramPlan = dto.isProgramPlan ?? false
             context.insert(cycle)
             for (index, objective) in dto.objectives.enumerated() {
                 context.insert(makeObjective(objective, category: .principal, order: index, cycle: cycle))

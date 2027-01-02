@@ -16,6 +16,9 @@ final class Cycle {
     var endDate: Date
     var type: CycleType
     var isActive: Bool
+    /// Plan du programme (semaines planifiées hors cycles) : un cycle technique, jamais présenté
+    /// comme un cycle dans l'interface.
+    var isProgramPlan: Bool = false
     var notes: String?
     var program: TrainingProgram?
     /// Dernier envoi de l'export "Bilan de cycle" (simple repère affiché à l'utilisateur, pas un

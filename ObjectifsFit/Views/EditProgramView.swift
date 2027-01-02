@@ -90,6 +90,7 @@ struct EditProgramView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Modifier le programme")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
